@@ -114,8 +114,14 @@
       "energy_charged_from_grid": {
         "name": "Energy charged from grid"
       },
+      "energy_charged_from_grid_today": {
+        "name": "Energy charged from grid today"
+      },
       "energy_discharged": {
         "name": "Energy discharged"
+      },
+      "energy_discharged_today": {
+        "name": "Energy discharged today"
       },
       "grid_frequency": {
         "name": "Grid frequency"

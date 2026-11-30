@@ -43,7 +43,7 @@ expects. Readings refresh every 5 s, the configured limits every 5 minutes.
 | | Entities |
 | :--- | :--- |
 | Battery | state of charge, voltage, current, battery (DC) power, state of health, lowest/highest cell voltage and temperature, BMS charge/discharge power limits, capacity |
-| Energy | energy charged, discharged, charged from grid (`total_increasing`; the battery updates them in batches, minutes behind) |
+| Energy | energy charged, discharged, charged from grid (`total_increasing`; the battery updates them in batches, minutes behind); energy charged from grid today and discharged today, back to 0 at local midnight |
 | Inverter | AC power, grid voltage, AC current, grid frequency, inverter temperature, conversion efficiency (worked out; unknown below 300 W) |
 | Dispatch | remote dispatch running (the vendor's cloud controls the battery through it), dispatch power, state-of-charge target, duration |
 | Settings | discharge and charge cut-off state of charge, maximum feed-in |
@@ -51,6 +51,13 @@ expects. Readings refresh every 5 s, the configured limits every 5 minutes.
 
 For the energy dashboard: battery in `sensor.vitapower_energy_charged`, out
 `sensor.vitapower_energy_discharged`, power `sensor.vitapower_ac_power`.
+
+An AC-coupled battery cannot tell grid from solar: *charged from grid* counts
+everything it takes in on the AC side, conversion losses included, and runs
+ahead of *charged*. The two daily counters are today's share of the lifetime
+counters; a restart carries on where they were, and energy moved while Home
+Assistant was down counts for the day it comes back. As the counters lag, energy
+moved just before midnight can land on the next day.
 
 ## Control (Day Ahead Optimizer)
 

@@ -1,8 +1,9 @@
 """Support for AlphaESS VitaPower sensors."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
-from typing import override
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from typing import Any, Self, override
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -21,9 +22,12 @@ from homeassistant.const import (
     UnitOfTemperature,
     UnitOfTime,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 from homeassistant.helpers.typing import StateType
+from homeassistant.util import dt as dt_util
 
 from .coordinator import VitaPowerConfigEntry
 from .entity import VitaPowerEntity, VitaPowerEntityDescription
@@ -37,6 +41,15 @@ class VitaPowerSensorDescription(VitaPowerEntityDescription, SensorEntityDescrip
     """Describe a VitaPower sensor."""
 
     value_fn: Callable[[VitaPower], StateType]
+
+
+@dataclass(frozen=True, kw_only=True)
+class VitaPowerDailyEnergySensorDescription(
+    VitaPowerEntityDescription, SensorEntityDescription
+):
+    """Describe a VitaPower energy counter that starts again at midnight."""
+
+    total_fn: Callable[[VitaPower], float | None]
 
 
 SENSOR_DESCRIPTIONS: tuple[VitaPowerSensorDescription, ...] = (
@@ -339,6 +352,33 @@ SENSOR_DESCRIPTIONS: tuple[VitaPowerSensorDescription, ...] = (
 )
 
 
+# Today's share of a lifetime counter, counted from local midnight. The
+# counters lag minutes behind, so energy moved just before midnight can land
+# on the next day.
+DAILY_ENERGY_DESCRIPTIONS: tuple[VitaPowerDailyEnergySensorDescription, ...] = (
+    VitaPowerDailyEnergySensorDescription(
+        key="energy_charged_from_grid_today",
+        translation_key="energy_charged_from_grid_today",
+        component="battery",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        suggested_display_precision=1,
+        total_fn=lambda device: device.battery.energy_charged_from_grid,
+    ),
+    VitaPowerDailyEnergySensorDescription(
+        key="energy_discharged_today",
+        translation_key="energy_discharged_today",
+        component="battery",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        suggested_display_precision=1,
+        total_fn=lambda device: device.battery.energy_discharged,
+    ),
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: VitaPowerConfigEntry,
@@ -348,6 +388,10 @@ async def async_setup_entry(
     async_add_entities(
         VitaPowerSensor(entry.runtime_data, description)
         for description in SENSOR_DESCRIPTIONS
+    )
+    async_add_entities(
+        VitaPowerDailyEnergySensor(entry.runtime_data, description)
+        for description in DAILY_ENERGY_DESCRIPTIONS
     )
 
 
@@ -360,3 +404,95 @@ class VitaPowerSensor(VitaPowerEntity, SensorEntity):
     @override
     def native_value(self) -> StateType:
         return self.entity_description.value_fn(self.coordinator.device)
+
+
+@dataclass
+class DailyEnergyExtraStoredData(ExtraStoredData):
+    """What a daily energy sensor needs to carry on after a restart."""
+
+    day: str
+    start: float | None
+    last_total: float | None
+
+    @override
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, restored: dict[str, Any]) -> Self | None:
+        """Read the stored data back; None if it is not ours."""
+        try:
+            return cls(
+                day=str(restored["day"]),
+                start=restored["start"],
+                last_total=restored["last_total"],
+            )
+        except KeyError:
+            return None
+
+
+class VitaPowerDailyEnergySensor(VitaPowerEntity, SensorEntity, RestoreEntity):
+    """Today's energy from a lifetime counter, back to 0 at local midnight."""
+
+    entity_description: VitaPowerDailyEnergySensorDescription
+    _day: str
+    _start: float | None = None
+    _last_total: float | None = None
+
+    @override
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._day = dt_util.now().date().isoformat()
+        if (extra := await self.async_get_last_extra_data()) is not None and (
+            restored := DailyEnergyExtraStoredData.from_dict(extra.as_dict())
+        ) is not None:
+            self._last_total = restored.last_total
+            # Counted from where the counter stood when last seen; what moved
+            # while Home Assistant was down lands on today.
+            self._start = (
+                restored.start if restored.day == self._day else restored.last_total
+            )
+        self._track_total()
+        self.async_on_remove(
+            async_track_time_change(
+                self.hass, self._async_midnight, hour=0, minute=0, second=0
+            )
+        )
+
+    @callback
+    def _async_midnight(self, now: datetime) -> None:
+        """Start the new day from where the counter stands."""
+        self._day = now.date().isoformat()
+        self._start = self._last_total
+        self.async_write_ha_state()
+
+    def _track_total(self) -> None:
+        total = self.entity_description.total_fn(self.coordinator.device)
+        if total is None:
+            return
+        if self._start is None:
+            self._start = total
+        elif self._last_total is not None and total < self._last_total:
+            # The counter started over, such as after an inverter swap: keep
+            # what today already counted.
+            self._start = total - (self._last_total - self._start)
+        self._last_total = total
+
+    @override
+    def _handle_coordinator_update(self) -> None:
+        self._track_total()
+        super()._handle_coordinator_update()
+
+    @property
+    @override
+    def native_value(self) -> float | None:
+        if self._start is None or self._last_total is None:
+            return None
+        return max(round(self._last_total - self._start, 3), 0.0)
+
+    @property
+    @override
+    def extra_restore_state_data(self) -> DailyEnergyExtraStoredData:
+        return DailyEnergyExtraStoredData(
+            day=self._day, start=self._start, last_total=self._last_total
+        )

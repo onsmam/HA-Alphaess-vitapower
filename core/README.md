@@ -53,6 +53,9 @@ lists what is still `todo`:
    images.
 5. Get the integration tested on a working battery first: it has only run
    against recorded register scans.
+6. **Daily energy sensors** (`energy_charged_from_grid_today`,
+   `energy_discharged_today`): core leaves daily totals to the utility meter
+   helper, so expect review to ask for them to go.
 
 The HACS version in [`custom_components/`](../custom_components) is generated
 from this folder by [`scripts/sync_custom.py`](../scripts/sync_custom.py); change

@@ -114,8 +114,14 @@
       "energy_charged_from_grid": {
         "name": "Energie geladen van net"
       },
+      "energy_charged_from_grid_today": {
+        "name": "Energie geladen van net vandaag"
+      },
       "energy_discharged": {
         "name": "Energie ontladen"
+      },
+      "energy_discharged_today": {
+        "name": "Energie ontladen vandaag"
       },
       "grid_frequency": {
         "name": "Netfrequentie"

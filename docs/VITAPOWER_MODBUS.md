@@ -251,3 +251,35 @@ Dispatch, een FC16-write van 10 registers vanaf 0x0880, met
 - Na een omschakeling kunnen 0x040C/0x0126 enkele seconden achterlopen; 0x0101 (stroom) reageert sneller.
 - De SOC steeg sneller dan de opgenomen energie (286 Wh ≈ 2,4 % van 12 kWh, SOC +3,2 %); bij lage SOC herberekent de BMS.
 
+
+## 11. Aanvullende registers (01-12-2026)
+
+Uit drie scans (Eigen verbruik, snel laden via de app, terug) en een registerlijst
+van een andere VitaPower (8 kWh, 2 modules, 26,7 V), met dezelfde adressen.
+
+| Adres | Inhoud | Bij ons |
+|---|---|---|
+| 0x0113 / 0x0114 | laad- / ontlaad-afkapspanning (×0,1 V) | 43,2 / 36,0 V |
+| 0x0127–0x012B | resterende tijd, SOC-velden | 0 |
+| 0x012E | `BATTERY_MOS_CONTROL` (RW) | niet lezen, **nooit schrijven** |
+| 0x012F | `BATTERY_SOC_CALIBRATION` | 0; wordt gelogd door `tools/vitapower_dispatch_test.py` om te zien of het tijdens het afronden van een volle lading verandert |
+| 0x040E / 0x0411 | backup-spanning (×0,1 V) / -stroom (×0,1 A) | 236 V / 2,4 A |
+| 0x064A | serienummer van de omvormer (ASCII) | verklaart de "andere" string op 0x064A |
+| 0x0703–0x0705, 0x0740–0x0742 | systeemklok, bytes: jaar−2000 / maand, dag / uur, minuut / seconde | `0x1A0C 0x0110 0x2E23` = 01-12-2026 16:46:35 |
+| 0x0805 | `SYSTEM_MODE` | 1 (andere unit: 2); veranderde niet bij snel laden |
+| 0x0808–0x080E | IP-methode, IP, netmasker, gateway | IP van de LAN-poort |
+| 0x080F | Modbus-adres | 85 |
+| 0x0810 | baudrate-code | 1 |
+| 0x0887–0x0888 | dispatch-duur | andere unit: 12 uur werkt |
+| 0x08B0–0x08C1 | digitale uit- en ingangen van de EMS | 0 |
+| 0x1000 | landinstelling netregels | (andere unit: 38) |
+
+**Snel laden via de app** gaat niet via het dispatch-blok en verandert geen
+instelling in 0x0800–0x0890 of de werkmodus 0x0440: alleen meetwaarden wijzigen.
+De app-modus is via deze registers niet te zien of te zetten.
+
+**Volle lading (snel laden, 30-11-2026):** 3600 W AC tot SOC 100 % (14:02), daarna
+nog ~15 min 3600 W, dan zet de BMS het maximale laadvermogen (0x012C) op ~1250 W
+tot 15:53, en daarna op 0: vol. Na "100 %" ging er nog 2,67 kWh (DC) in; van
+38 % tot vol 9,5 kWh DC. De SOC-schatting liep dus voor; 0x012C = 0 is het
+betrouwbare teken dat de batterij vol is.

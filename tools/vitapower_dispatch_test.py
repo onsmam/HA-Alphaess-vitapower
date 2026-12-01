@@ -113,7 +113,7 @@ def signed(value, bits):
 
 
 def snapshot(client, unit):
-    battery = read(client, 0x0100, 0x012E - 0x0100, unit)
+    battery = read(client, 0x0100, 0x0130 - 0x0100, unit)  # tot en met 0x012F
     inverter = read(client, 0x040C, 2, unit)
     dispatch = read(client, DISPATCH, 10, unit)
     settings = read(client, 0x0850, 6, unit)
@@ -134,6 +134,8 @@ def snapshot(client, unit):
         "capacity": capacity,
         "cell_max_v": battery[0x0A] / 1000,
         "bms_charge_w": battery[0x2C],
+        # 0x012F BATTERY_SOC_CALIBRATION (naam uit een andere VitaPower-registerlijst).
+        "soc_calibration": battery[0x2F],
     }
 
 
@@ -142,7 +144,7 @@ def line(s):
         f"SOC {s['soc']:5.1f} %  AC {s['ac_w']:6d} W  DC {s['dc_w']:6d} W  "
         f"I {s['battery_a']:6.1f} A  dispatch actief={s['dispatch_active']} "
         f"P={s['dispatch_w']:+d} W  doel={s['dispatch_soc']:.1f} %  duur={s['dispatch_s']} s  "
-        f"BMS max {s['bms_charge_w']} W  cel max {s['cell_max_v']:.3f} V"
+        f"BMS max {s['bms_charge_w']} W  cel max {s['cell_max_v']:.3f} V  kalibratie={s['soc_calibration']}"
     )
 
 
@@ -277,7 +279,7 @@ def main():
             log = csv.writer(fh)
             log.writerow(["tijd", "sec", "fase", "soc", "ac_w", "dc_w", "battery_a",
                           "dispatch_active", "dispatch_w", "dispatch_soc", "dispatch_s",
-                          "bms_charge_w", "cell_max_v"])
+                          "bms_charge_w", "cell_max_v", "soc_calibration"])
             t0 = time.monotonic()
 
             def record(phase, s):
@@ -285,7 +287,7 @@ def main():
                               round(time.monotonic() - t0), phase, s["soc"], s["ac_w"], s["dc_w"],
                               s["battery_a"], s["dispatch_active"], s["dispatch_w"],
                               s["dispatch_soc"], s["dispatch_s"], s["bms_charge_w"],
-                              s["cell_max_v"]])
+                              s["cell_max_v"], s["soc_calibration"]])
                 fh.flush()
 
             record("voor", before)

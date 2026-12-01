@@ -31,6 +31,10 @@ Gebruik (HA-integratie / YAML modbus-hub eerst uitzetten):
         # houdt 0 W de batterij stil (ook als ze uit zichzelf ontlaadt)?
     python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --auto-target
         # doel net onder wat haalbaar is: stopt de batterij zelf op het doel?
+    python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --target-raw 250
+        # vlak onder vol, doel 100 % (0x0886 = 250): haalt ze 100 % of stopt ze op 99,6 %?
+    python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --target-raw 255
+        # doel 102 % (onhaalbaar): stopt de BMS of de laadgrens zelf op vol?
 """
 
 import argparse
@@ -151,12 +155,22 @@ def main():
         help="0 (standaard): een keer schrijven en kijken of de batterij na --seconds zelf "
         "terugvalt. 30-120: elke zoveel seconden herschrijven en zelf stoppen.",
     )
+    p.add_argument(
+        "--target-raw", type=int,
+        help="alleen laden: 0x0886 direct, 250-255 (250 = 100 %%, 255 = 102 %%), om te testen "
+        "of de batterij tot vol laadt; mag tot 99,6 %% SOC",
+    )
     p.add_argument("--log", default=f"dispatch_test_{dt.datetime.now():%Y%m%d_%H%M%S}.csv")
     args = p.parse_args()
 
     if not (args.power == 0 or 50 <= args.power <= MAX_POWER):
         sys.exit(f"--power moet 0 zijn (stilhouden) of tussen 50 en {MAX_POWER} W liggen")
     hold = args.power == 0
+    if args.target_raw is not None and (
+        hold or args.discharge or args.auto_target or args.target_soc is not None
+        or not 250 <= args.target_raw <= 255
+    ):
+        sys.exit("--target-raw (250-255) alleen bij laden, zonder --discharge, --auto-target of --target-soc")
     if hold and (args.discharge or args.auto_target or args.target_soc is not None):
         sys.exit("--power 0 (stilhouden) gaat niet samen met --discharge of een doel-SOC")
     if not 10 <= args.seconds <= MAX_SECONDS:
@@ -188,7 +202,10 @@ def main():
             power = args.power  # boven 32000 = ontladen
         else:
             target = before["charge_cutoff"]
-            if before["soc"] > target - 3:
+            if args.target_raw is not None:
+                if before["soc"] >= 100:
+                    sys.exit(f"\nSOC {before['soc']} %: de batterij is al vol.")
+            elif before["soc"] > target - 3:
                 sys.exit(f"\nSOC {before['soc']} % is te dicht bij de laadgrens ({target} %).")
             power = -args.power  # onder 32000 = laden
 
@@ -211,7 +228,7 @@ def main():
             if not args.discharge and not before["soc"] < args.target_soc <= before["charge_cutoff"]:
                 sys.exit("--target-soc moet boven de huidige SOC en onder de laadgrens liggen")
             target = args.target_soc
-        soc_raw = round(target / SOC_STEP)
+        soc_raw = args.target_raw if args.target_raw is not None else round(target / SOC_STEP)
         duration = args.seconds if fallback else 2 * args.keepalive
         # In terugval-modus wacht het script daarna nog zo lang op de batterij.
         watch = args.seconds + FALLBACK_GRACE if fallback else args.seconds

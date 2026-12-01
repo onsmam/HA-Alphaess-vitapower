@@ -35,6 +35,9 @@ Gebruik (HA-integratie / YAML modbus-hub eerst uitzetten):
         # vlak onder vol, doel 100 % (0x0886 = 250): haalt ze 100 % of stopt ze op 99,6 %?
     python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --target-raw 255
         # doel 102 % (onhaalbaar): stopt de BMS of de laadgrens zelf op vol?
+    python3 vitapower_dispatch_test.py --power 3680 --seconds 7200 --keepalive 60 --target-raw 255
+        # kalibratie: ook bij SOC 100 % doorladen tot de BMS 0 W laadvermogen opgeeft
+        # (0x012C = 0, drie keer achter elkaar); daarna stop, of na 2 uur
 """
 
 import argparse
@@ -48,6 +51,10 @@ OFFSET = 32000
 SOC_STEP = 0.4  # % per eenheid in 0x0886
 MAX_POWER = 3680  # het maximum van de VitaPower 3600 AC
 MAX_SECONDS = 300
+# Met --target-raw en --keepalive mag de test zo lang lopen (kalibratie tot vol).
+MAX_FULL_SECONDS = 7200
+# Zoveel metingen achter elkaar met 0 W BMS-laadvermogen gelden als vol.
+FULL_READINGS = 3
 # Hoe lang het script na de duur nog wacht tot de batterij zelf terugvalt.
 FALLBACK_GRACE = 90
 # Gemeten rendement AC <-> batterij bij hoog vermogen.
@@ -106,7 +113,7 @@ def signed(value, bits):
 
 
 def snapshot(client, unit):
-    battery = read(client, 0x0100, 0x0127 - 0x0100, unit)
+    battery = read(client, 0x0100, 0x012E - 0x0100, unit)
     inverter = read(client, 0x040C, 2, unit)
     dispatch = read(client, DISPATCH, 10, unit)
     settings = read(client, 0x0850, 6, unit)
@@ -125,6 +132,8 @@ def snapshot(client, unit):
         "discharge_cutoff": settings[0],
         "charge_cutoff": settings[5],
         "capacity": capacity,
+        "cell_max_v": battery[0x0A] / 1000,
+        "bms_charge_w": battery[0x2C],
     }
 
 
@@ -132,7 +141,8 @@ def line(s):
     return (
         f"SOC {s['soc']:5.1f} %  AC {s['ac_w']:6d} W  DC {s['dc_w']:6d} W  "
         f"I {s['battery_a']:6.1f} A  dispatch actief={s['dispatch_active']} "
-        f"P={s['dispatch_w']:+d} W  doel={s['dispatch_soc']:.1f} %  duur={s['dispatch_s']} s"
+        f"P={s['dispatch_w']:+d} W  doel={s['dispatch_soc']:.1f} %  duur={s['dispatch_s']} s  "
+        f"BMS max {s['bms_charge_w']} W  cel max {s['cell_max_v']:.3f} V"
     )
 
 
@@ -173,8 +183,13 @@ def main():
         sys.exit("--target-raw (250-255) alleen bij laden, zonder --discharge, --auto-target of --target-soc")
     if hold and (args.discharge or args.auto_target or args.target_soc is not None):
         sys.exit("--power 0 (stilhouden) gaat niet samen met --discharge of een doel-SOC")
-    if not 10 <= args.seconds <= MAX_SECONDS:
-        sys.exit(f"--seconds moet tussen 10 en {MAX_SECONDS} liggen")
+    full_test = args.target_raw is not None and args.keepalive > 0
+    max_seconds = MAX_FULL_SECONDS if full_test else MAX_SECONDS
+    if not 10 <= args.seconds <= max_seconds:
+        sys.exit(
+            f"--seconds moet tussen 10 en {max_seconds} liggen"
+            + ("" if full_test else f" ({MAX_FULL_SECONDS} met --target-raw en --keepalive)")
+        )
     if args.keepalive and not 30 <= args.keepalive <= 120:
         sys.exit("--keepalive moet 0 zijn of tussen 30 en 120 s liggen")
     fallback = args.keepalive == 0
@@ -203,8 +218,11 @@ def main():
         else:
             target = before["charge_cutoff"]
             if args.target_raw is not None:
-                if before["soc"] >= 100:
-                    sys.exit(f"\nSOC {before['soc']} %: de batterij is al vol.")
+                # 100 % SOC is nog niet vol: de BMS laadt daarna nog door.
+                if before["soc"] >= args.target_raw * SOC_STEP:
+                    sys.exit(f"\nSOC {before['soc']} % is al op het doel ({args.target_raw * SOC_STEP:.1f} %).")
+                if before["bms_charge_w"] == 0:
+                    sys.exit("\nDe BMS geeft 0 W laadvermogen op (0x012C): de batterij is vol.")
             elif before["soc"] > target - 3:
                 sys.exit(f"\nSOC {before['soc']} % is te dicht bij de laadgrens ({target} %).")
             power = -args.power  # onder 32000 = laden
@@ -258,14 +276,16 @@ def main():
         with open(args.log, "w", newline="") as fh:
             log = csv.writer(fh)
             log.writerow(["tijd", "sec", "fase", "soc", "ac_w", "dc_w", "battery_a",
-                          "dispatch_active", "dispatch_w", "dispatch_soc", "dispatch_s"])
+                          "dispatch_active", "dispatch_w", "dispatch_soc", "dispatch_s",
+                          "bms_charge_w", "cell_max_v"])
             t0 = time.monotonic()
 
             def record(phase, s):
                 log.writerow([dt.datetime.now().isoformat(timespec="seconds"),
                               round(time.monotonic() - t0), phase, s["soc"], s["ac_w"], s["dc_w"],
                               s["battery_a"], s["dispatch_active"], s["dispatch_w"],
-                              s["dispatch_soc"], s["dispatch_s"]])
+                              s["dispatch_soc"], s["dispatch_s"], s["bms_charge_w"],
+                              s["cell_max_v"]])
                 fh.flush()
 
             record("voor", before)
@@ -273,6 +293,7 @@ def main():
             overwritten = False
             fell_back = None  # seconds after the write the battery ended it itself
             writes = 0
+            full_count = 0  # metingen achter elkaar met 0 W BMS-laadvermogen
             stop_needed = True  # cleared only once the battery has ended it itself
             try:
                 write_block(client, block, args.unit)
@@ -297,6 +318,12 @@ def main():
                         if fallback:
                             stop_needed = False
                             watch = min(watch, elapsed + 20)  # nog even nakijken
+                    if full_test and fell_back is None:
+                        full_count = full_count + 1 if s["bms_charge_w"] == 0 else 0
+                        if full_count >= FULL_READINGS:
+                            print(f"  >> de BMS geeft al {FULL_READINGS} metingen 0 W laadvermogen op: "
+                                  f"vol na {elapsed:.0f} s, SOC {s['soc']} %")
+                            break
                     if fell_back is None:
                         active.append(s)
                         if s["dispatch"] != block and not overwritten:

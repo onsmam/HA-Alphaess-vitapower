@@ -50,6 +50,7 @@ DISCHARGING: dict[int, int] = {
     0x0400: 2380,  # grid voltage -> 238.0 V
     0x0403: 33,  # AC current -> 3.3 A
     0x040D: 797,  # AC power -> 797 W
+    0x040E: 2370,  # backup voltage -> 237.0 V
     0x041C: 4998,  # grid frequency -> 49.98 Hz
     0x0435: 270,  # inverter temperature -> 27.0 °C
     0x0440: 1,  # work mode

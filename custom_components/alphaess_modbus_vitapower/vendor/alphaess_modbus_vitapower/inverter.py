@@ -8,7 +8,7 @@ from .model import VitaPowerComponent
 
 
 class Inverter(VitaPowerComponent):
-    """AC output, grid frequency, temperature and the inverter's fault bitmask.
+    """AC output, backup output, grid frequency, temperature and fault bitmask.
 
     The VitaPower is single phase: the L2 and L3 registers read 0 and are left
     out. ``ac_power`` is positive while discharging, negative while charging.
@@ -18,6 +18,9 @@ class Inverter(VitaPowerComponent):
     ac_current = gauge(0x0403, 0.1, signed=False, unit="A")
     """Always positive, whichever way the power flows."""
     ac_power = int32(0x040C, unit="W")
+    backup_voltage = gauge(0x040E, 0.1, signed=False, unit="V")
+    """The backup (EPS) output; it follows the grid while the grid is up."""
+    backup_current = gauge(0x0411, 0.1, signed=False, unit="A")
     grid_frequency = gauge(0x041C, 0.01, signed=False, unit="Hz")
     temperature = gauge(0x0435, 0.1, signed=True, unit="°C")
     fault = uint32(0x043A)

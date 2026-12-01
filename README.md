@@ -44,7 +44,7 @@ expects. Readings refresh every 5 s, the configured limits every 5 minutes.
 | :--- | :--- |
 | Battery | state of charge, voltage, current, battery (DC) power, state of health, lowest/highest cell voltage and temperature, BMS charge/discharge power limits, capacity |
 | Energy | energy charged, discharged, charged from grid (`total_increasing`; the battery updates them in batches, minutes behind); energy charged from grid today and discharged today, back to 0 at local midnight |
-| Inverter | AC power, grid voltage, AC current, grid frequency, inverter temperature, conversion efficiency (worked out; unknown below 300 W) |
+| Inverter | AC power, grid voltage, AC current, backup (EPS) output voltage and current, grid frequency, inverter temperature, conversion efficiency (worked out; unknown below 300 W) |
 | Dispatch | remote dispatch running (the vendor's cloud controls the battery through it), dispatch power, state-of-charge target, duration |
 | Settings | discharge and charge cut-off state of charge, maximum feed-in |
 | Faults | battery warning, battery fault, inverter fault, system fault (on for any bit; the codes are in the diagnostics) |

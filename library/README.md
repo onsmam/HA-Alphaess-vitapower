@@ -86,7 +86,7 @@ for name, error in report.failed.items():
 | Component | Registers | What it holds |
 | :--- | :--- | :--- |
 | `battery` | 0x0100-0x012D | voltage, current, state of charge and health, cell extremes and where they sit, BMS limits, warning and fault bitmasks, energy counters, DC power |
-| `inverter` | 0x0400-0x0440 | grid voltage, AC current and power, grid frequency, temperature, fault bitmask |
+| `inverter` | 0x0400-0x0440 | grid voltage, AC current and power, backup output voltage and current, grid frequency, temperature, fault bitmask |
 | `dispatch` | 0x0880-0x0888 | remote dispatch: active, power, state-of-charge target, mode, duration |
 | `system` | 0x08D4-0x08D5 | system fault bitmask |
 | `settings` | 0x0800, 0x0850-0x0855 | maximum feed-in, discharge and charge cut-off state of charge |

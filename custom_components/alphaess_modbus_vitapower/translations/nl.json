@@ -78,6 +78,12 @@
       "ac_power": {
         "name": "AC-vermogen"
       },
+      "backup_current": {
+        "name": "Backupstroom"
+      },
+      "backup_voltage": {
+        "name": "Backupspanning"
+      },
       "battery_current": {
         "name": "Batterijstroom"
       },

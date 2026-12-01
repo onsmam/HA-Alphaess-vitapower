@@ -263,7 +263,7 @@ van een andere VitaPower (8 kWh, 2 modules, 26,7 V), met dezelfde adressen.
 | 0x0127–0x012B | resterende tijd, SOC-velden | 0 |
 | 0x012E | `BATTERY_MOS_CONTROL` (RW) | niet lezen, **nooit schrijven** |
 | 0x012F | `BATTERY_SOC_CALIBRATION` | 0; wordt gelogd door `tools/vitapower_dispatch_test.py` om te zien of het tijdens het afronden van een volle lading verandert |
-| 0x040E / 0x0411 | backup-spanning (×0,1 V) / -stroom (×0,1 A) | 236 V / 2,4 A |
+| 0x040E / 0x0411 | backup-spanning (×0,1 V) / -stroom (×0,1 A) | 236 V / 2,4 A; sensoren *Backupspanning* / *Backupstroom* |
 | 0x064A | serienummer van de omvormer (ASCII) | verklaart de "andere" string op 0x064A |
 | 0x0703–0x0705, 0x0740–0x0742 | systeemklok, bytes: jaar−2000 / maand, dag / uur, minuut / seconde | `0x1A0C 0x0110 0x2E23` = 01-12-2026 16:46:35 |
 | 0x0805 | `SYSTEM_MODE` | 1 (andere unit: 2); veranderde niet bij snel laden |

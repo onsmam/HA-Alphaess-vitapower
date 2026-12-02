@@ -22,9 +22,9 @@ Veiligheid:
   - Ctrl+C of een fout stuurt altijd het stop-commando.
 
 Gebruik (HA-integratie / YAML modbus-hub eerst uitzetten):
-    python3 vitapower_dispatch_test.py --host 192.168.1.151
-    python3 vitapower_dispatch_test.py --host 192.168.1.151 --power 300 --seconds 60
-    python3 vitapower_dispatch_test.py --host 192.168.1.151 --discharge   # ontladen
+    python3 vitapower_dispatch_test.py --host 192.168.1.80
+    python3 vitapower_dispatch_test.py --host 192.168.1.80 --power 300 --seconds 60
+    python3 vitapower_dispatch_test.py --host 192.168.1.80 --discharge   # ontladen
     python3 vitapower_dispatch_test.py --power 3680 --seconds 300
         # 5 minuten laden met 3680 W; valt de batterij daarna zelf terug?
     python3 vitapower_dispatch_test.py --power 0 --seconds 120
@@ -159,7 +159,7 @@ def line(s):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--host", default="192.168.1.151")
+    p.add_argument("--host", default="192.168.1.80")
     p.add_argument("--port", type=int, default=502)
     p.add_argument("--unit", type=int, default=85)
     p.add_argument("--power", type=int, default=300, help=f"W, max {MAX_POWER}")

@@ -6,6 +6,7 @@ import pytest
 from modbus_connection.mock import MockModbusUnit, WriteEvent
 
 from alphaess_modbus_vitapower import (
+    FULL_CHARGE_SOC,
     MAX_DISPATCH_POWER,
     DispatchCommand,
     VitaPower,
@@ -49,6 +50,11 @@ def writes(unit: MockModbusUnit) -> list[WriteEvent]:
             DispatchCommand(power=3680, target_soc=100, duration=3600),
             (1, 0, 35680, 0, 32000, 2, 250, 0, 3600, 255),
         ),
+        # Run on the battery: charge 3680 W past 100 % until the BMS stops it.
+        (
+            DispatchCommand(power=-3680, target_soc=FULL_CHARGE_SOC, duration=120),
+            (1, 0, 28320, 0, 32000, 2, 255, 0, 120, 255),
+        ),
     ],
 )
 def test_registers(command: DispatchCommand, registers: tuple[int, ...]) -> None:
@@ -60,7 +66,7 @@ def test_registers(command: DispatchCommand, registers: tuple[int, ...]) -> None
     [
         {"power": MAX_DISPATCH_POWER + 1, "target_soc": 50, "duration": 60},
         {"power": -MAX_DISPATCH_POWER - 1, "target_soc": 50, "duration": 60},
-        {"power": 0, "target_soc": 100.5, "duration": 60},
+        {"power": 0, "target_soc": 102.4, "duration": 60},
         {"power": 0, "target_soc": -1, "duration": 60},
         {"power": 0, "target_soc": 50, "duration": 0},
         {"power": 0, "target_soc": 50, "duration": 3601},

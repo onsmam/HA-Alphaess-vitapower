@@ -29,6 +29,9 @@ single client.
   nothing). The command is written again every 60 s and lasts 300 s in the
   battery, so the battery takes control back itself within 5 minutes after
   Home Assistant stops. Both entities restore their state after a restart.
+- A calibration switch charges past "100 %" with an unreachable target until
+  the BMS reports the battery full (maximum charge power 0), then turns itself
+  off; at most 6 hours.
 
 `.ruff.toml` and `tests/ruff.toml` are core's own Ruff configuration, so this
 folder lints here as it will there (`ruff check core`).

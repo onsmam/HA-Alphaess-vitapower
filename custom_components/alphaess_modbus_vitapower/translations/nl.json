@@ -168,6 +168,11 @@
       "state_of_health": {
         "name": "Gezondheid (SOH)"
       }
+    },
+    "switch": {
+      "calibration": {
+        "name": "Kalibratie"
+      }
     }
   },
   "exceptions": {

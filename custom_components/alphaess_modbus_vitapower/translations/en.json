@@ -168,6 +168,11 @@
       "state_of_health": {
         "name": "State of health"
       }
+    },
+    "switch": {
+      "calibration": {
+        "name": "Calibration"
+      }
     }
   },
   "exceptions": {

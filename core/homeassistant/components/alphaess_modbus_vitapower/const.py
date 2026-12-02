@@ -27,6 +27,12 @@ MODE_AUTO = "auto"
 """Write nothing: the battery follows its own mode."""
 CONTROL_MODES = [MODE_ON, MODE_OFF, MODE_AUTO]
 
+# Calibration: charge past "100 %" until the BMS reports the battery full, that
+# many readings in a row with a maximum charge power of 0, or until it has run
+# this long.
+CALIBRATION_FULL_READINGS = 3
+CALIBRATION_MAX_DURATION = 6 * 3600
+
 # Targets for a command when the configured cut-offs are not known yet.
 DEFAULT_CHARGE_CUTOFF = 100
 DEFAULT_DISCHARGE_CUTOFF = 10

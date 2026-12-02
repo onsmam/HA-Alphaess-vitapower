@@ -24,6 +24,7 @@ PLATFORMS: list[Platform] = [
     Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
+    Platform.SWITCH,
 ]
 
 _LOGGER = logging.getLogger(__name__)
@@ -63,7 +64,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: VitaPowerConfigEntry) ->
     controller = VitaPowerController(hass, entry, readings)
     entry.runtime_data = VitaPowerRuntimeData(readings, settings, controller)
 
-    # The mode and setpoint entities restore their last state while set up.
+    # The mode, setpoint and calibration entities restore their last state
+    # while set up.
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     controller.async_start()
     try:

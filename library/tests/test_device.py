@@ -43,6 +43,8 @@ async def test_discharging_under_cloud_dispatch(vitapower: VitaPower) -> None:
     assert inverter.ac_power == 797
     assert inverter.grid_voltage == 238.0
     assert inverter.ac_current == 3.3
+    assert inverter.backup_voltage == 237.0
+    assert inverter.backup_current == 0.0
     assert inverter.grid_frequency == 49.98
     assert inverter.temperature == 27.0
     assert inverter.fault == 0

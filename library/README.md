@@ -86,7 +86,7 @@ for name, error in report.failed.items():
 | Component | Registers | What it holds |
 | :--- | :--- | :--- |
 | `battery` | 0x0100-0x012D | voltage, current, state of charge and health, cell extremes and where they sit, BMS limits, warning and fault bitmasks, energy counters, DC power |
-| `inverter` | 0x0400-0x0440 | grid voltage, AC current and power, grid frequency, temperature, fault bitmask |
+| `inverter` | 0x0400-0x0440 | grid voltage, AC current and power, backup output voltage and current, grid frequency, temperature, fault bitmask |
 | `dispatch` | 0x0880-0x0888 | remote dispatch: active, power, state-of-charge target, mode, duration |
 | `system` | 0x08D4-0x08D5 | system fault bitmask |
 | `settings` | 0x0800, 0x0850-0x0855 | maximum feed-in, discharge and charge cut-off state of charge |
@@ -164,6 +164,13 @@ Verified on a VitaPower 3600 AC (EMS 1.1.19 and 1.1.24):
 - It ends the command itself once `duration` has passed, within 1-3 s, and
   writes the stopped block back: a caller that stops writing hands control
   back after at most the duration. Writing again replaces the command.
+- A `target_soc` of `FULL_CHARGE_SOC` (102 %, 0x0886 = 255) is out of reach:
+  the battery charges past "100 %", the BMS lowers its charge power limit
+  (`battery.max_charge_power`) to about 1250 W and then to 0, and charging
+  stops there; the BMS has the last word whatever power was asked for. After
+  "100 %" a full charge took 1.95 kWh more (DC), of which about 0.7 kWh came
+  back out above "100 %": worth it to balance the cells and recalibrate the
+  state of charge now and then, not on every charge.
 - It stops charging one 0.4 % step short of `target_soc`, and leaves the
   command running until the duration ends.
 - The power registers can lag a few seconds behind a change of command.

@@ -7,9 +7,9 @@ Installatie (eenmalig, dezelfde venv als modbus_scan.py werkt ook):
     python3 -m venv .venv && source .venv/bin/activate && pip install pymodbus
 
 Gebruik:
-    python3 vitapower_live.py --host 192.168.1.151            # een keer
-    python3 vitapower_live.py --host 192.168.1.151 --loop 10  # elke 10 s, Ctrl+C stopt
-    python3 vitapower_live.py --host 192.168.1.151 --loop 10 --log vergelijk.csv
+    python3 vitapower_live.py --host 192.168.1.80            # een keer
+    python3 vitapower_live.py --host 192.168.1.80 --loop 10  # elke 10 s, Ctrl+C stopt
+    python3 vitapower_live.py --host 192.168.1.80 --loop 10 --log vergelijk.csv
 
 De VitaPower accepteert maar een Modbus-client: zet de Home Assistant-integratie
 (of de YAML modbus-hub) eerst uit.
@@ -217,7 +217,7 @@ def log(path, rows, when):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--host", default="192.168.1.151")
+    p.add_argument("--host", default="192.168.1.80")
     p.add_argument("--port", type=int, default=502)
     p.add_argument("--unit", type=int, default=85)
     p.add_argument("--loop", type=float, metavar="SEC", help="herhaal elke SEC seconden")

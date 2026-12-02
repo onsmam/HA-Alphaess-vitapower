@@ -44,9 +44,10 @@ expects. Readings refresh every 5 s, the configured limits every 5 minutes.
 | :--- | :--- |
 | Battery | state of charge, voltage, current, battery (DC) power, state of health, lowest/highest cell voltage and temperature, BMS charge/discharge power limits, capacity |
 | Energy | energy charged, discharged, charged from grid (`total_increasing`; the battery updates them in batches, minutes behind); energy charged from grid today and discharged today, back to 0 at local midnight |
-| Inverter | AC power, grid voltage, AC current, grid frequency, inverter temperature, conversion efficiency (worked out; unknown below 300 W) |
+| Inverter | AC power, grid voltage, AC current, backup (EPS) output voltage and current, grid frequency, inverter temperature, conversion efficiency (worked out; unknown below 300 W) |
 | Dispatch | remote dispatch running (the vendor's cloud controls the battery through it), dispatch power, state-of-charge target, duration |
 | Settings | discharge and charge cut-off state of charge, maximum feed-in |
+| Control | control mode, power setpoint, calibration (see below) |
 | Faults | battery warning, battery fault, inverter fault, system fault (on for any bit; the codes are in the diagnostics) |
 
 For the energy dashboard: battery in `sensor.vitapower_energy_charged`, out
@@ -75,6 +76,27 @@ discharging for the discharge cut-off, which the battery also enforces itself.
 Both entities come back as they were after a restart. If another client — such
 as the AlphaESS cloud — writes its own command, a warning is logged and the
 command is written again at the next renewal.
+
+### Calibration
+
+A charge to the charge cut-off stops at "100 %", which the battery reports
+before its cells are really full. `switch.vitapower_calibration` charges past
+it, with an unreachable state-of-charge target, until the BMS reports the
+battery full (its maximum charge power drops to 0, three readings in a row);
+then it turns itself off and the battery follows the mode again. This balances
+the cells and lets the battery recalibrate its state of charge. After at most
+6 hours it ends anyway, with a warning in the log.
+
+Measured on a VitaPower 3600 AC: from "100 %" a full charge took another
+1.95 kWh (DC) — 15 minutes at 3600 W, then about an hour at the 1250 W the BMS
+allows — and about 0.7 kWh of it came back out above "100 %". Worth it now and
+then, not on every charge: [`examples/vitapower_calibration_automation.yaml`](examples/vitapower_calibration_automation.yaml)
+turns it on at night twice a month.
+
+While it runs it charges at full power, whatever the mode; while the mode is
+`on` with a setpoint of 0 or more it charges at that setpoint instead (0
+pauses it), so an automation can hold it down. The EV example below does that
+while the car charges. The switch comes back as it was after a restart.
 
 ### Wiring DAO
 
@@ -218,3 +240,4 @@ with `library-` tags, see [`library/RELEASING.md`](library/RELEASING.md).
 
    `Control mode` staat standaard op *auto*: er wordt niets geschreven tot DAO hem op Aan of Uit zet.
 5. Laadpaal: gebruik [`examples/dao_vitapower_automation_ev.yaml`](examples/dao_vitapower_automation_ev.yaml). Terwijl de auto laadt balanceert de accu alsof de auto er niet is (geen accustroom naar de auto) en laadt hij alleen zolang zijn fase onder de 25 A blijft. Vervang de sensoren bovenin het bestand door die van jou.
+6. Kalibratie: de schakelaar *Kalibratie* laadt door na "100 %" tot de BMS 0 W laadvermogen opgeeft (echt vol, cellen gebalanceerd) en zet zichzelf daarna uit. [`examples/vitapower_calibration_automation.yaml`](examples/vitapower_calibration_automation.yaml) zet hem twee keer per maand 's nachts aan.

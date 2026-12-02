@@ -22,15 +22,27 @@ Veiligheid:
   - Ctrl+C of een fout stuurt altijd het stop-commando.
 
 Gebruik (HA-integratie / YAML modbus-hub eerst uitzetten):
-    python3 vitapower_dispatch_test.py --host 192.168.1.151
-    python3 vitapower_dispatch_test.py --host 192.168.1.151 --power 300 --seconds 60
-    python3 vitapower_dispatch_test.py --host 192.168.1.151 --discharge   # ontladen
+    python3 vitapower_dispatch_test.py --host 192.168.1.80
+    python3 vitapower_dispatch_test.py --host 192.168.1.80 --power 300 --seconds 60
+    python3 vitapower_dispatch_test.py --host 192.168.1.80 --discharge   # ontladen
     python3 vitapower_dispatch_test.py --power 3680 --seconds 300
         # 5 minuten laden met 3680 W; valt de batterij daarna zelf terug?
     python3 vitapower_dispatch_test.py --power 0 --seconds 120
         # houdt 0 W de batterij stil (ook als ze uit zichzelf ontlaadt)?
     python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --auto-target
         # doel net onder wat haalbaar is: stopt de batterij zelf op het doel?
+    python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --target-raw 250
+        # vlak onder vol, doel 100 % (0x0886 = 250): haalt ze 100 % of stopt ze op 99,6 %?
+    python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --target-raw 0
+        # geen SOC-doel (0x0886 = 0): laadt ze, doet ze niets, of iets anders?
+    python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --target-raw 255
+        # doel 102 % (onhaalbaar): stopt de BMS of de laadgrens zelf op vol?
+    python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --mode 7
+        # dispatch-modus 7 (Maximise Consumption): maximaal laden zonder SOC-doel;
+        # bij SMILE-batterijen beschreven, op de VitaPower ongetest
+    python3 vitapower_dispatch_test.py --power 3680 --seconds 7200 --keepalive 60 --target-raw 255
+        # kalibratie: ook bij SOC 100 % doorladen tot de BMS 0 W laadvermogen opgeeft
+        # (0x012C = 0, drie keer achter elkaar); daarna stop, of na 2 uur
 """
 
 import argparse
@@ -44,6 +56,14 @@ OFFSET = 32000
 SOC_STEP = 0.4  # % per eenheid in 0x0886
 MAX_POWER = 3680  # het maximum van de VitaPower 3600 AC
 MAX_SECONDS = 300
+# Dispatch-modi: 2 = laden/ontladen tot het SOC-doel (getest); 7 = Maximise
+# Consumption, maximaal laden zonder SOC-doel (bij SMILE beschreven, hier ongetest).
+DISPATCH_MODE_SOC = 2
+DISPATCH_MODE_MAX_CONSUMPTION = 7
+# Met --target-raw en --keepalive mag de test zo lang lopen (kalibratie tot vol).
+MAX_FULL_SECONDS = 7200
+# Zoveel metingen achter elkaar met 0 W BMS-laadvermogen gelden als vol.
+FULL_READINGS = 3
 # Hoe lang het script na de duur nog wacht tot de batterij zelf terugvalt.
 FALLBACK_GRACE = 90
 # Gemeten rendement AC <-> batterij bij hoog vermogen.
@@ -102,7 +122,7 @@ def signed(value, bits):
 
 
 def snapshot(client, unit):
-    battery = read(client, 0x0100, 0x0127 - 0x0100, unit)
+    battery = read(client, 0x0100, 0x0130 - 0x0100, unit)  # tot en met 0x012F
     inverter = read(client, 0x040C, 2, unit)
     dispatch = read(client, DISPATCH, 10, unit)
     settings = read(client, 0x0850, 6, unit)
@@ -121,6 +141,10 @@ def snapshot(client, unit):
         "discharge_cutoff": settings[0],
         "charge_cutoff": settings[5],
         "capacity": capacity,
+        "cell_max_v": battery[0x0A] / 1000,
+        "bms_charge_w": battery[0x2C],
+        # 0x012F BATTERY_SOC_CALIBRATION (naam uit een andere VitaPower-registerlijst).
+        "soc_calibration": battery[0x2F],
     }
 
 
@@ -128,13 +152,14 @@ def line(s):
     return (
         f"SOC {s['soc']:5.1f} %  AC {s['ac_w']:6d} W  DC {s['dc_w']:6d} W  "
         f"I {s['battery_a']:6.1f} A  dispatch actief={s['dispatch_active']} "
-        f"P={s['dispatch_w']:+d} W  doel={s['dispatch_soc']:.1f} %  duur={s['dispatch_s']} s"
+        f"P={s['dispatch_w']:+d} W  doel={s['dispatch_soc']:.1f} %  duur={s['dispatch_s']} s  "
+        f"BMS max {s['bms_charge_w']} W  cel max {s['cell_max_v']:.3f} V  kalibratie={s['soc_calibration']}"
     )
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--host", default="192.168.1.151")
+    p.add_argument("--host", default="192.168.1.80")
     p.add_argument("--port", type=int, default=502)
     p.add_argument("--unit", type=int, default=85)
     p.add_argument("--power", type=int, default=300, help=f"W, max {MAX_POWER}")
@@ -151,16 +176,41 @@ def main():
         help="0 (standaard): een keer schrijven en kijken of de batterij na --seconds zelf "
         "terugvalt. 30-120: elke zoveel seconden herschrijven en zelf stoppen.",
     )
+    p.add_argument(
+        "--target-raw", type=int,
+        help="alleen laden: 0x0886 direct, 0 (geen doel) of 250-255 (250 = 100 %%, 255 = 102 %%), om te testen "
+        "of de batterij tot vol laadt; mag tot 99,6 %% SOC",
+    )
+    p.add_argument(
+        "--mode", type=int, default=DISPATCH_MODE_SOC,
+        choices=(DISPATCH_MODE_SOC, DISPATCH_MODE_MAX_CONSUMPTION),
+        help="0x0885: 2 (standaard) laden/ontladen tot het SOC-doel; 7 maximaal laden zonder "
+        "SOC-doel (alleen laden, 0x0886 = 0; ongetest op de VitaPower)",
+    )
     p.add_argument("--log", default=f"dispatch_test_{dt.datetime.now():%Y%m%d_%H%M%S}.csv")
     args = p.parse_args()
 
     if not (args.power == 0 or 50 <= args.power <= MAX_POWER):
         sys.exit(f"--power moet 0 zijn (stilhouden) of tussen 50 en {MAX_POWER} W liggen")
     hold = args.power == 0
+    if args.target_raw is not None and (
+        hold or args.discharge or args.auto_target or args.target_soc is not None
+        or not (args.target_raw == 0 or 250 <= args.target_raw <= 255)
+    ):
+        sys.exit("--target-raw (0 of 250-255) alleen bij laden, zonder --discharge, --auto-target of --target-soc")
     if hold and (args.discharge or args.auto_target or args.target_soc is not None):
         sys.exit("--power 0 (stilhouden) gaat niet samen met --discharge of een doel-SOC")
-    if not 10 <= args.seconds <= MAX_SECONDS:
-        sys.exit(f"--seconds moet tussen 10 en {MAX_SECONDS} liggen")
+    if args.mode == DISPATCH_MODE_MAX_CONSUMPTION:
+        if hold or args.discharge or args.auto_target or args.target_soc is not None or args.target_raw:
+            sys.exit("--mode 7 alleen bij laden, zonder --discharge, --auto-target, --target-soc of --target-raw")
+        args.target_raw = 0  # modus 7 kent geen SOC-doel
+    full_test = args.target_raw is not None and args.keepalive > 0
+    max_seconds = MAX_FULL_SECONDS if full_test else MAX_SECONDS
+    if not 10 <= args.seconds <= max_seconds:
+        sys.exit(
+            f"--seconds moet tussen 10 en {max_seconds} liggen"
+            + ("" if full_test else f" ({MAX_FULL_SECONDS} met --target-raw en --keepalive)")
+        )
     if args.keepalive and not 30 <= args.keepalive <= 120:
         sys.exit("--keepalive moet 0 zijn of tussen 30 en 120 s liggen")
     fallback = args.keepalive == 0
@@ -173,9 +223,12 @@ def main():
 
         if before["dispatch_active"]:
             sys.exit(
-                "\nDe dispatch is al actief: de AlphaESS-cloud stuurt de batterij nu. "
-                "Een test zou overschreven worden. Zet in de app eerst een modus "
-                "zonder cloud-sturing en probeer opnieuw."
+                "\nDe dispatch is al actief, nog "
+                f"{before['dispatch_s']} s volgens 0x0887. Meestal is dat het laatste commando van "
+                "de Home Assistant-integratie (0 W of het DAO-setpoint): zet daar eerst "
+                "'Control mode' op auto, dan schrijft ze stop, en schakel de integratie daarna "
+                "uit. Of wacht tot de duur voorbij is (bij de integratie hooguit 5 minuten). "
+                "Blijft het blok steeds terugkomen, dan stuurt de AlphaESS-cloud."
             )
         if hold:
             # Stilhouden: 0 W, doel = huidige SOC; laden of ontladen speelt geen rol.
@@ -188,7 +241,13 @@ def main():
             power = args.power  # boven 32000 = ontladen
         else:
             target = before["charge_cutoff"]
-            if before["soc"] > target - 3:
+            if args.target_raw is not None:
+                # 100 % SOC is nog niet vol: de BMS laadt daarna nog door.
+                if args.target_raw and before["soc"] >= args.target_raw * SOC_STEP:
+                    sys.exit(f"\nSOC {before['soc']} % is al op het doel ({args.target_raw * SOC_STEP:.1f} %).")
+                if before["bms_charge_w"] == 0:
+                    sys.exit("\nDe BMS geeft 0 W laadvermogen op (0x012C): de batterij is vol.")
+            elif before["soc"] > target - 3:
                 sys.exit(f"\nSOC {before['soc']} % is te dicht bij de laadgrens ({target} %).")
             power = -args.power  # onder 32000 = laden
 
@@ -211,11 +270,11 @@ def main():
             if not args.discharge and not before["soc"] < args.target_soc <= before["charge_cutoff"]:
                 sys.exit("--target-soc moet boven de huidige SOC en onder de laadgrens liggen")
             target = args.target_soc
-        soc_raw = round(target / SOC_STEP)
+        soc_raw = args.target_raw if args.target_raw is not None else round(target / SOC_STEP)
         duration = args.seconds if fallback else 2 * args.keepalive
         # In terugval-modus wacht het script daarna nog zo lang op de batterij.
         watch = args.seconds + FALLBACK_GRACE if fallback else args.seconds
-        block = [1, 0, OFFSET + power, 0, OFFSET, 2, soc_raw, 0, duration, 255]
+        block = [1, 0, OFFSET + power, 0, OFFSET, args.mode, soc_raw, 0, duration, 255]
         action = "STILHOUDEN (0 W)" if hold else "ONTLADEN" if args.discharge else "LADEN"
         how = (
             f"een keer geschreven; geen stop: kijkt of de batterij na {duration} s zelf terugvalt "
@@ -224,7 +283,7 @@ def main():
             else f"keep-alive elke {args.keepalive} s, stop na {args.seconds} s"
         )
         print(
-            f"\nTest: {action} met {args.power} W, doel-SOC {soc_raw * SOC_STEP:.1f} % "
+            f"\nTest: {action} met {args.power} W, modus {args.mode}, doel-SOC {soc_raw * SOC_STEP:.1f} % "
             f"(0x0886 = {soc_raw}), duur in de batterij {duration} s."
             f"\nWerkwijze: {how}."
             f"\nSchrijft 0x0880-0x0889 = {block}"
@@ -241,14 +300,16 @@ def main():
         with open(args.log, "w", newline="") as fh:
             log = csv.writer(fh)
             log.writerow(["tijd", "sec", "fase", "soc", "ac_w", "dc_w", "battery_a",
-                          "dispatch_active", "dispatch_w", "dispatch_soc", "dispatch_s"])
+                          "dispatch_active", "dispatch_w", "dispatch_soc", "dispatch_s",
+                          "bms_charge_w", "cell_max_v", "soc_calibration"])
             t0 = time.monotonic()
 
             def record(phase, s):
                 log.writerow([dt.datetime.now().isoformat(timespec="seconds"),
                               round(time.monotonic() - t0), phase, s["soc"], s["ac_w"], s["dc_w"],
                               s["battery_a"], s["dispatch_active"], s["dispatch_w"],
-                              s["dispatch_soc"], s["dispatch_s"]])
+                              s["dispatch_soc"], s["dispatch_s"], s["bms_charge_w"],
+                              s["cell_max_v"], s["soc_calibration"]])
                 fh.flush()
 
             record("voor", before)
@@ -256,6 +317,7 @@ def main():
             overwritten = False
             fell_back = None  # seconds after the write the battery ended it itself
             writes = 0
+            full_count = 0  # metingen achter elkaar met 0 W BMS-laadvermogen
             stop_needed = True  # cleared only once the battery has ended it itself
             try:
                 write_block(client, block, args.unit)
@@ -280,6 +342,12 @@ def main():
                         if fallback:
                             stop_needed = False
                             watch = min(watch, elapsed + 20)  # nog even nakijken
+                    if full_test and fell_back is None:
+                        full_count = full_count + 1 if s["bms_charge_w"] == 0 else 0
+                        if full_count >= FULL_READINGS:
+                            print(f"  >> de BMS geeft al {FULL_READINGS} metingen 0 W laadvermogen op: "
+                                  f"vol na {elapsed:.0f} s, SOC {s['soc']} %")
+                            break
                     if fell_back is None:
                         active.append(s)
                         if s["dispatch"] != block and not overwritten:

@@ -1,0 +1,25 @@
+# AlphaESS VitaPower: a calibration charge every two weeks.
+#
+# Turns the integration's Calibration switch on at night on the 1st and 15th:
+# the battery charges past "100 %" until the BMS reports it full (its maximum
+# charge power drops to 0), which balances the cells and lets the battery
+# recalibrate its state of charge. The switch turns itself off when it is done,
+# usually after 1-2 hours from a few percent below full, longer from lower.
+#
+# Paste it in Settings -> Automations -> Create automation -> ⋮ -> Edit in YAML.
+# Pick a night time when power is cheap; with a car charging on the same phase,
+# use dao_vitapower_automation_ev.yaml, which holds the calibration charge to
+# what the phase can take.
+alias: VitaPower calibration
+description: Charges the VitaPower to really full every two weeks.
+mode: single
+triggers:
+  - trigger: time
+    at: "02:00:00"
+conditions:
+  - condition: template
+    value_template: "{{ now().day in [1, 15] }}"
+actions:
+  - action: switch.turn_on
+    target:
+      entity_id: switch.vitapower_calibration

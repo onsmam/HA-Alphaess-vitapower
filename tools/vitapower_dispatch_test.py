@@ -37,6 +37,9 @@ Gebruik (HA-integratie / YAML modbus-hub eerst uitzetten):
         # geen SOC-doel (0x0886 = 0): laadt ze, doet ze niets, of iets anders?
     python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --target-raw 255
         # doel 102 % (onhaalbaar): stopt de BMS of de laadgrens zelf op vol?
+    python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --mode 7
+        # dispatch-modus 7 (Maximise Consumption): maximaal laden zonder SOC-doel;
+        # bij SMILE-batterijen beschreven, op de VitaPower ongetest
     python3 vitapower_dispatch_test.py --power 3680 --seconds 7200 --keepalive 60 --target-raw 255
         # kalibratie: ook bij SOC 100 % doorladen tot de BMS 0 W laadvermogen opgeeft
         # (0x012C = 0, drie keer achter elkaar); daarna stop, of na 2 uur
@@ -53,6 +56,10 @@ OFFSET = 32000
 SOC_STEP = 0.4  # % per eenheid in 0x0886
 MAX_POWER = 3680  # het maximum van de VitaPower 3600 AC
 MAX_SECONDS = 300
+# Dispatch-modi: 2 = laden/ontladen tot het SOC-doel (getest); 7 = Maximise
+# Consumption, maximaal laden zonder SOC-doel (bij SMILE beschreven, hier ongetest).
+DISPATCH_MODE_SOC = 2
+DISPATCH_MODE_MAX_CONSUMPTION = 7
 # Met --target-raw en --keepalive mag de test zo lang lopen (kalibratie tot vol).
 MAX_FULL_SECONDS = 7200
 # Zoveel metingen achter elkaar met 0 W BMS-laadvermogen gelden als vol.
@@ -174,6 +181,12 @@ def main():
         help="alleen laden: 0x0886 direct, 0 (geen doel) of 250-255 (250 = 100 %%, 255 = 102 %%), om te testen "
         "of de batterij tot vol laadt; mag tot 99,6 %% SOC",
     )
+    p.add_argument(
+        "--mode", type=int, default=DISPATCH_MODE_SOC,
+        choices=(DISPATCH_MODE_SOC, DISPATCH_MODE_MAX_CONSUMPTION),
+        help="0x0885: 2 (standaard) laden/ontladen tot het SOC-doel; 7 maximaal laden zonder "
+        "SOC-doel (alleen laden, 0x0886 = 0; ongetest op de VitaPower)",
+    )
     p.add_argument("--log", default=f"dispatch_test_{dt.datetime.now():%Y%m%d_%H%M%S}.csv")
     args = p.parse_args()
 
@@ -187,6 +200,10 @@ def main():
         sys.exit("--target-raw (0 of 250-255) alleen bij laden, zonder --discharge, --auto-target of --target-soc")
     if hold and (args.discharge or args.auto_target or args.target_soc is not None):
         sys.exit("--power 0 (stilhouden) gaat niet samen met --discharge of een doel-SOC")
+    if args.mode == DISPATCH_MODE_MAX_CONSUMPTION:
+        if hold or args.discharge or args.auto_target or args.target_soc is not None or args.target_raw:
+            sys.exit("--mode 7 alleen bij laden, zonder --discharge, --auto-target, --target-soc of --target-raw")
+        args.target_raw = 0  # modus 7 kent geen SOC-doel
     full_test = args.target_raw is not None and args.keepalive > 0
     max_seconds = MAX_FULL_SECONDS if full_test else MAX_SECONDS
     if not 10 <= args.seconds <= max_seconds:
@@ -254,7 +271,7 @@ def main():
         duration = args.seconds if fallback else 2 * args.keepalive
         # In terugval-modus wacht het script daarna nog zo lang op de batterij.
         watch = args.seconds + FALLBACK_GRACE if fallback else args.seconds
-        block = [1, 0, OFFSET + power, 0, OFFSET, 2, soc_raw, 0, duration, 255]
+        block = [1, 0, OFFSET + power, 0, OFFSET, args.mode, soc_raw, 0, duration, 255]
         action = "STILHOUDEN (0 W)" if hold else "ONTLADEN" if args.discharge else "LADEN"
         how = (
             f"een keer geschreven; geen stop: kijkt of de batterij na {duration} s zelf terugvalt "
@@ -263,7 +280,7 @@ def main():
             else f"keep-alive elke {args.keepalive} s, stop na {args.seconds} s"
         )
         print(
-            f"\nTest: {action} met {args.power} W, doel-SOC {soc_raw * SOC_STEP:.1f} % "
+            f"\nTest: {action} met {args.power} W, modus {args.mode}, doel-SOC {soc_raw * SOC_STEP:.1f} % "
             f"(0x0886 = {soc_raw}), duur in de batterij {duration} s."
             f"\nWerkwijze: {how}."
             f"\nSchrijft 0x0880-0x0889 = {block}"

@@ -33,6 +33,8 @@ Gebruik (HA-integratie / YAML modbus-hub eerst uitzetten):
         # doel net onder wat haalbaar is: stopt de batterij zelf op het doel?
     python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --target-raw 250
         # vlak onder vol, doel 100 % (0x0886 = 250): haalt ze 100 % of stopt ze op 99,6 %?
+    python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --target-raw 0
+        # geen SOC-doel (0x0886 = 0): laadt ze, doet ze niets, of iets anders?
     python3 vitapower_dispatch_test.py --power 3680 --seconds 300 --target-raw 255
         # doel 102 % (onhaalbaar): stopt de BMS of de laadgrens zelf op vol?
     python3 vitapower_dispatch_test.py --power 3680 --seconds 7200 --keepalive 60 --target-raw 255
@@ -169,7 +171,7 @@ def main():
     )
     p.add_argument(
         "--target-raw", type=int,
-        help="alleen laden: 0x0886 direct, 250-255 (250 = 100 %%, 255 = 102 %%), om te testen "
+        help="alleen laden: 0x0886 direct, 0 (geen doel) of 250-255 (250 = 100 %%, 255 = 102 %%), om te testen "
         "of de batterij tot vol laadt; mag tot 99,6 %% SOC",
     )
     p.add_argument("--log", default=f"dispatch_test_{dt.datetime.now():%Y%m%d_%H%M%S}.csv")
@@ -180,9 +182,9 @@ def main():
     hold = args.power == 0
     if args.target_raw is not None and (
         hold or args.discharge or args.auto_target or args.target_soc is not None
-        or not 250 <= args.target_raw <= 255
+        or not (args.target_raw == 0 or 250 <= args.target_raw <= 255)
     ):
-        sys.exit("--target-raw (250-255) alleen bij laden, zonder --discharge, --auto-target of --target-soc")
+        sys.exit("--target-raw (0 of 250-255) alleen bij laden, zonder --discharge, --auto-target of --target-soc")
     if hold and (args.discharge or args.auto_target or args.target_soc is not None):
         sys.exit("--power 0 (stilhouden) gaat niet samen met --discharge of een doel-SOC")
     full_test = args.target_raw is not None and args.keepalive > 0
@@ -221,7 +223,7 @@ def main():
             target = before["charge_cutoff"]
             if args.target_raw is not None:
                 # 100 % SOC is nog niet vol: de BMS laadt daarna nog door.
-                if before["soc"] >= args.target_raw * SOC_STEP:
+                if args.target_raw and before["soc"] >= args.target_raw * SOC_STEP:
                     sys.exit(f"\nSOC {before['soc']} % is al op het doel ({args.target_raw * SOC_STEP:.1f} %).")
                 if before["bms_charge_w"] == 0:
                     sys.exit("\nDe BMS geeft 0 W laadvermogen op (0x012C): de batterij is vol.")

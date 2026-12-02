@@ -223,9 +223,12 @@ def main():
 
         if before["dispatch_active"]:
             sys.exit(
-                "\nDe dispatch is al actief: de AlphaESS-cloud stuurt de batterij nu. "
-                "Een test zou overschreven worden. Zet in de app eerst een modus "
-                "zonder cloud-sturing en probeer opnieuw."
+                "\nDe dispatch is al actief, nog "
+                f"{before['dispatch_s']} s volgens 0x0887. Meestal is dat het laatste commando van "
+                "de Home Assistant-integratie (0 W of het DAO-setpoint): zet daar eerst "
+                "'Control mode' op auto, dan schrijft ze stop, en schakel de integratie daarna "
+                "uit. Of wacht tot de duur voorbij is (bij de integratie hooguit 5 minuten). "
+                "Blijft het blok steeds terugkomen, dan stuurt de AlphaESS-cloud."
             )
         if hold:
             # Stilhouden: 0 W, doel = huidige SOC; laden of ontladen speelt geen rol.

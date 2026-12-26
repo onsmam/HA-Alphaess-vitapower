@@ -45,6 +45,10 @@ _FLOW = 255
 SOC_STEP = 0.4
 # What the VitaPower 3600 AC charges and discharges at most.
 MAX_DISPATCH_POWER = 3680
+# The highest target 0x0886 holds (255). The battery never reaches it, so a
+# charge towards it runs past "100 %" until the BMS reports the battery full
+# (its maximum charge power, 0x012C, drops to 0) and stops charging itself.
+FULL_CHARGE_SOC = 102.0
 # A command ends on its own after its duration; keep it bounded.
 MAX_DISPATCH_DURATION = 3600
 
@@ -70,7 +74,8 @@ class DispatchCommand:
     ``power`` is positive to discharge and negative to charge, like the
     readings; 0 holds the battery idle. The battery ends the command itself
     after ``duration`` seconds, or once it reaches ``target_soc`` (it stops one
-    0.4 % step short of it), and goes back to its own mode.
+    0.4 % step short of it), and goes back to its own mode. A ``target_soc`` of
+    ``FULL_CHARGE_SOC`` charges until the BMS reports the battery full.
     """
 
     power: int
@@ -81,12 +86,15 @@ class DispatchCommand:
         """Reject what the battery cannot do.
 
         Raises ``ValueError`` for a power beyond ``MAX_DISPATCH_POWER``, a
-        target outside 0-100 % or a duration outside 1-``MAX_DISPATCH_DURATION`` s.
+        target outside 0-``FULL_CHARGE_SOC`` % or a duration outside
+        1-``MAX_DISPATCH_DURATION`` s.
         """
         if not -MAX_DISPATCH_POWER <= self.power <= MAX_DISPATCH_POWER:
             raise ValueError(f"power {self.power} W is beyond ±{MAX_DISPATCH_POWER} W")
-        if not 0 <= self.target_soc <= 100:
-            raise ValueError(f"target SOC {self.target_soc} % is outside 0-100 %")
+        if not 0 <= self.target_soc <= FULL_CHARGE_SOC:
+            raise ValueError(
+                f"target SOC {self.target_soc} % is outside 0-{FULL_CHARGE_SOC} %"
+            )
         if not 1 <= self.duration <= MAX_DISPATCH_DURATION:
             raise ValueError(
                 f"duration {self.duration} s is outside 1-{MAX_DISPATCH_DURATION} s"

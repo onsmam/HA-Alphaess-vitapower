@@ -12,7 +12,11 @@ from pytest_homeassistant.common import (
     mock_restore_cache_with_extra_data,
 )
 
-from homeassistant.components.alphaess_modbus_vitapower.const import KEEPALIVE_INTERVAL
+from homeassistant.components.alphaess_modbus_vitapower.const import (
+    CALIBRATION_MAX_DURATION,
+    KEEPALIVE_INTERVAL,
+    SCAN_INTERVAL,
+)
 from homeassistant.components.number import (
     ATTR_VALUE,
     DOMAIN as NUMBER_DOMAIN,
@@ -23,7 +27,12 @@ from homeassistant.components.select import (
     DOMAIN as SELECT_DOMAIN,
     SERVICE_SELECT_OPTION,
 )
-from homeassistant.const import ATTR_ENTITY_ID
+from homeassistant.components.switch import (
+    DOMAIN as SWITCH_DOMAIN,
+    SERVICE_TURN_OFF,
+    SERVICE_TURN_ON,
+)
+from homeassistant.const import ATTR_ENTITY_ID, STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 
@@ -31,6 +40,7 @@ from . import MOCK_UNIT_ID
 
 SETPOINT = "number.vitapower_power_setpoint"
 MODE = "select.vitapower_control_mode"
+CALIBRATION = "switch.vitapower_calibration"
 STOP = [0, 0, 32000, 0, 32000, 0, 0, 0, 90, 255]
 
 
@@ -66,6 +76,21 @@ async def _set_mode(hass: HomeAssistant, mode: str) -> None:
         {ATTR_ENTITY_ID: MODE, ATTR_OPTION: mode},
         blocking=True,
     )
+
+
+async def _set_calibration(hass: HomeAssistant, on: bool) -> None:
+    await hass.services.async_call(
+        SWITCH_DOMAIN,
+        SERVICE_TURN_ON if on else SERVICE_TURN_OFF,
+        {ATTR_ENTITY_ID: CALIBRATION},
+        blocking=True,
+    )
+
+
+async def _poll(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    freezer.tick(timedelta(seconds=SCAN_INTERVAL))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
 
 
 async def test_nothing_written_by_default(
@@ -222,3 +247,93 @@ async def test_override_is_logged_once(
         await hass.async_block_till_done()
 
     assert caplog.text.count("another client replaced the dispatch command") == 1
+
+
+async def test_calibration_charges_until_the_bms_reports_full(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_connection: MockModbusConnection,
+    writes: list[WriteEvent],
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test calibration charges past 100 % and ends once the BMS stops it."""
+    assert hass.states.get(CALIBRATION).state == STATE_OFF
+    await _set_calibration(hass, True)
+
+    # 32000 - 3680 W towards 102 % (255), whatever the mode (auto here).
+    assert dispatch(writes) == [[1, 0, 28320, 0, 32000, 2, 255, 0, 300, 255]]
+    assert hass.states.get(CALIBRATION).state == STATE_ON
+
+    # The BMS reports full: three readings with a maximum charge power of 0.
+    mock_connection.for_unit(MOCK_UNIT_ID).holding[0x012C] = 0
+    for _ in range(2):
+        await _poll(hass, freezer)
+    assert hass.states.get(CALIBRATION).state == STATE_ON
+    await _poll(hass, freezer)
+
+    assert hass.states.get(CALIBRATION).state == STATE_OFF
+    # Back to the mode: auto stops the command.
+    assert dispatch(writes)[-1] == STOP
+
+
+async def test_calibration_follows_a_lower_setpoint(
+    hass: HomeAssistant, writes: list[WriteEvent], init_integration: MockConfigEntry
+) -> None:
+    """Test a setpoint of 0 or more in mode on caps or pauses a calibration."""
+    await _set_setpoint(hass, 1840)
+    await _set_mode(hass, "on")
+    await _set_calibration(hass, True)
+    # Charge at the setpoint, towards 102 %.
+    assert dispatch(writes)[-1] == [1, 0, 30160, 0, 32000, 2, 255, 0, 300, 255]
+
+    # A discharge setpoint does not stop a calibration: full power.
+    await _set_setpoint(hass, -1200)
+    assert dispatch(writes)[-1] == [1, 0, 28320, 0, 32000, 2, 255, 0, 300, 255]
+
+    # 0 W pauses it, holding the battery idle.
+    await _set_setpoint(hass, 0)
+    assert dispatch(writes)[-1] == [1, 0, 32000, 0, 32000, 2, 76, 0, 300, 255]
+
+    # Turned off, the battery follows the mode again.
+    await _set_setpoint(hass, 2000)
+    await _set_calibration(hass, False)
+    assert dispatch(writes)[-1] == [1, 0, 30000, 0, 32000, 2, 250, 0, 300, 255]
+
+
+async def test_calibration_is_renewed_and_times_out(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    writes: list[WriteEvent],
+    init_integration: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test calibration is kept alive in auto, and ends after its time limit."""
+    await _set_calibration(hass, True)
+    freezer.tick(timedelta(seconds=KEEPALIVE_INTERVAL))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert dispatch(writes)[0] == dispatch(writes)[-1]
+    assert len(writes) >= 2
+
+    freezer.tick(timedelta(seconds=CALIBRATION_MAX_DURATION))
+    await _poll(hass, freezer)
+
+    assert hass.states.get(CALIBRATION).state == STATE_OFF
+    assert "calibration ended after 6 h" in caplog.text
+    assert dispatch(writes)[-1] == STOP
+
+
+async def test_calibration_resumes_after_restart(
+    hass: HomeAssistant,
+    writes: list[WriteEvent],
+    mock_config_entry: MockConfigEntry,
+    mock_get_unit: object,
+) -> None:
+    """Test a calibration that was running carries on after a restart."""
+    mock_restore_cache_with_extra_data(hass, [(State(CALIBRATION, STATE_ON), {})])
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert hass.states.get(CALIBRATION).state == STATE_ON
+    assert dispatch(writes) == [[1, 0, 28320, 0, 32000, 2, 255, 0, 300, 255]]

@@ -56,6 +56,8 @@
     'inverter': dict({
       'ac_current @ 0x0403': 15.4,
       'ac_power @ 0x040C': -3679,
+      'backup_current @ 0x0411': 0.0,
+      'backup_voltage @ 0x040E': 229.0,
       'fault @ 0x043A': 0,
       'grid_frequency @ 0x041C': 49.97,
       'grid_voltage @ 0x0400': 230.0,
@@ -144,6 +146,8 @@
     'inverter': dict({
       'ac_current @ 0x0403': 2.1,
       'ac_power @ 0x040C': -499,
+      'backup_current @ 0x0411': 0.0,
+      'backup_voltage @ 0x040E': 230.0,
       'fault @ 0x043A': 0,
       'grid_frequency @ 0x041C': 49.98,
       'grid_voltage @ 0x0400': 231.0,
@@ -232,6 +236,8 @@
     'inverter': dict({
       'ac_current @ 0x0403': 3.3,
       'ac_power @ 0x040C': 797,
+      'backup_current @ 0x0411': 0.0,
+      'backup_voltage @ 0x040E': 237.0,
       'fault @ 0x043A': 0,
       'grid_frequency @ 0x041C': 49.98,
       'grid_voltage @ 0x0400': 238.0,

@@ -16,6 +16,9 @@
 #   DAO Aan, + setpoint   -> charge as DAO planned, as far as L1 stays at or
 #                            below 25 A
 #   DAO Uit               -> idle at 0 W
+#   calibration switch on -> the calibration charge, as far as L1 stays at or
+#                            below 25 A (the integration charges at the setpoint
+#                            while the mode is on, at full power otherwise)
 #
 # Below 250 W the battery is held at 0 W. Replace these entities with yours:
 #
@@ -49,7 +52,9 @@ triggers:
     event: start
     id: dao
   - trigger: state
-    entity_id: sensor.1_status
+    entity_id:
+      - sensor.1_status
+      - switch.vitapower_calibration
     id: auto
   - trigger: time_pattern
     seconds: /15
@@ -101,7 +106,11 @@ actions:
         {{ [[g, 0] | max, 3680] | min | round(0) }}
       # band: how far the setpoint may drift before it is written again.
       gewenst: >
-        {% if auto_laadt and balanceren %}
+        {% if auto_laadt and is_state('switch.vitapower_calibration', 'on') %}
+          {% set p = laadgrens | float(0) %}
+          {% set p = 0 if p < 250 else ((p / 10) | round(0) * 10) | int %}
+          {{ {'modus': 'on', 'setpoint': p, 'band': 50} }}
+        {% elif auto_laadt and balanceren %}
           {# + = the house needs power, - = sun left over, both without the car #}
           {% set d = huis_zonder_auto | float(0) %}
           {% set p = -([d, 3680] | min) if d > 0 else [-d, laadgrens | float(0)] | min %}

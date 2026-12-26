@@ -42,6 +42,14 @@
       "state_of_health": {
         "default": "mdi:battery-heart-variant"
       }
+    },
+    "switch": {
+      "calibration": {
+        "default": "mdi:battery-heart-variant",
+        "state": {
+          "on": "mdi:battery-charging-high"
+        }
+      }
     }
   }
 }

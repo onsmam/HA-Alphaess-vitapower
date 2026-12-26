@@ -9,6 +9,7 @@ from .device import (
     VitaPower,
 )
 from .dispatch import (
+    FULL_CHARGE_SOC,
     MAX_DISPATCH_DURATION,
     MAX_DISPATCH_POWER,
     SOC_STEP,
@@ -22,6 +23,7 @@ from .settings import Settings
 
 __all__ = [
     "DEFAULT_UNIT_ID",
+    "FULL_CHARGE_SOC",
     "MAX_DISPATCH_DURATION",
     "MAX_DISPATCH_POWER",
     "READING_COMPONENTS",

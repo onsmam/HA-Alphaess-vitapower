@@ -52,16 +52,18 @@ class VitaPowerDataUpdateCoordinator(DataUpdateCoordinator[UpdateReport]):
     @property
     def device_info(self) -> dr.DeviceInfo:
         """Return device information."""
-        info = dr.DeviceInfo(
+        # Every field in the constructor: DeviceInfo is a dataclass from Home
+        # Assistant 2026.12 on, where setting a key afterwards is deprecated.
+        # Without a version read, the one stored in the registry stays.
+        version = self.device.identity.ems_version
+        return dr.DeviceInfo(
             identifiers={(DOMAIN, self.device.serial_number)},
             manufacturer=ATTR_MANUFACTURER,
             model=MODEL,
             name=DEFAULT_NAME,
             serial_number=self.device.serial_number,
+            **({"sw_version": version} if version else {}),
         )
-        if ems_version := self.device.identity.ems_version:
-            info["sw_version"] = ems_version
-        return info
 
     @override
     async def _async_update_data(self) -> UpdateReport:

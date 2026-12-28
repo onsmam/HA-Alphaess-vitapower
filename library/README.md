@@ -118,11 +118,11 @@ The status registers and fault bitmasks come decoded as well: the names of the
 bits set, and an unnamed bit as `bit_N`.
 
 ```python
-vitapower.inverter.work_mode_name   # "online", "fault", "update_arm", ...
-vitapower.battery.charge_state      # "disabled", "enabled", "forced"
-vitapower.battery.relay_state       # "open", "charge_closed", ...
-vitapower.battery.active_faults     # ["circuit_breaker_open"]
-vitapower.inverter.active_faults    # all four fault bitmasks
+vitapower.inverter.work_mode_name  # "online", "fault", "update_arm", ...
+vitapower.battery.charge_state  # "disabled", "enabled", "forced"
+vitapower.battery.relay_state  # "open", "charge_closed", ...
+vitapower.battery.active_faults  # ["circuit_breaker_open"]
+vitapower.inverter.active_faults  # all four fault bitmasks
 vitapower.inverter.active_warnings  # both warning bitmasks
 vitapower.system.active_faults
 ```

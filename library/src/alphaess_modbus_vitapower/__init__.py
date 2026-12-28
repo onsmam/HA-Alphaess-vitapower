@@ -1,6 +1,7 @@
 """Read AlphaESS VitaPower batteries over Modbus, as typed Python objects."""
 
 from .battery import Battery
+from .codes import active_codes, format_version
 from .device import (
     DEFAULT_UNIT_ID,
     READING_COMPONENTS,
@@ -30,6 +31,8 @@ __all__ = [
     "SETTING_COMPONENTS",
     "SOC_STEP",
     "Battery",
+    "active_codes",
+    "format_version",
     "Dispatch",
     "DispatchCommand",
     "Identity",

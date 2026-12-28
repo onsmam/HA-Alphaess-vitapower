@@ -42,13 +42,14 @@ expects. Readings refresh every 5 s, the configured limits every 5 minutes.
 
 | | Entities |
 | :--- | :--- |
-| Battery | state of charge, voltage, current, battery (DC) power, state of health, lowest/highest cell voltage and temperature, BMS charge/discharge power limits, capacity |
+| Battery | state of charge, voltage, current, battery (DC) power, state of health, lowest/highest cell voltage and temperature, BMS charge/discharge power limits, charge and discharge state (forced charging included), relays, charge/discharge cut-off voltage, capacity |
 | Energy | energy charged, discharged, charged from grid (`total_increasing`; the battery updates them in batches, minutes behind); energy charged from grid today and discharged today, back to 0 at local midnight |
-| Inverter | AC power, grid voltage, AC current, backup (EPS) output voltage and current, grid frequency, inverter temperature, conversion efficiency (worked out; unknown below 300 W) |
+| Inverter | AC power, grid voltage, AC current, work mode (online, fault, updating, …), backup (EPS) output voltage, current and power, reactive and apparent power, grid frequency, inverter temperature, conversion efficiency (worked out; unknown below 300 W) |
 | Dispatch | remote dispatch running (the vendor's cloud controls the battery through it), dispatch power, state-of-charge target, duration |
 | Settings | discharge and charge cut-off state of charge, maximum feed-in |
 | Control | control mode, power setpoint, calibration (see below) |
-| Faults | battery warning, battery fault, inverter fault, system fault (on for any bit; the codes are in the diagnostics) |
+| Faults | battery warning, battery fault, inverter warning, inverter fault, system fault: on for any code, with the active codes by name in the `codes` attribute |
+| Identity | inverter, slave, ARM and BMS firmware, inverter serial number, one serial number per battery module |
 
 For the energy dashboard: battery in `sensor.vitapower_energy_charged`, out
 `sensor.vitapower_energy_discharged`, power `sensor.vitapower_ac_power`.

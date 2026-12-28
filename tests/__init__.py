@@ -53,7 +53,9 @@ DISCHARGING: dict[int, int] = {
     0x040E: 2370,  # backup voltage -> 237.0 V
     0x041C: 4998,  # grid frequency -> 49.98 Hz
     0x0435: 270,  # inverter temperature -> 27.0 °C
-    0x0440: 1,  # work mode
+    0x0440: 1,  # work mode: online
+    0x0445: 65521,  # reactive power -> -15 var
+    0x0447: 797,  # apparent power -> 797 VA
     0x0800: 100,  # max feed-in -> 100 %
     0x0850: 10,  # discharge cut-off -> 10 %
     0x0855: 100,  # charge cut-off -> 100 %
@@ -81,5 +83,10 @@ def seed_vitapower(unit: MockModbusUnit, serial: str = MOCK_SERIAL) -> None:
     unit.holding.update(DISCHARGING)
     _seed_string(unit, 0x0640, 5, "V3.05.011")
     _seed_string(unit, 0x0645, 5, "V2.01.003")
+    _seed_string(unit, 0x064A, 10, "INVREDACT1")
+    _seed_string(unit, 0x0654, 5, "V0.025")
     _seed_string(unit, 0x0743, 8, serial)
-    _seed_string(unit, 0x074F, 2, "CFU")
+    _seed_string(unit, 0x074F, 4, "CFU")
+    # Two battery modules.
+    _seed_string(unit, 0x02E0, 16, "MODREDACTED00001")
+    _seed_string(unit, 0x02F0, 16, "MODREDACTED00002")

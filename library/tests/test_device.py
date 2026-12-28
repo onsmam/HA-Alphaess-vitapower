@@ -73,8 +73,13 @@ async def test_identity(vitapower: VitaPower) -> None:
     identity = vitapower.identity
     assert identity.serial_number == SERIAL
     assert identity.firmware_inverter == "V3.05.011"
-    assert identity.firmware_arm == "V2.01.003"
+    assert identity.firmware_slave == "V2.01.003"
+    assert identity.firmware_arm == "V0.025"
+    assert identity.inverter_serial == "INVREDACT1"
     assert identity.ems_version == "1.1.24-CFU"
+    # Not in the scan: no Wi-Fi serial, no module serials.
+    assert identity.wifi_serial == ""
+    assert identity.module_serials == []
 
 
 async def test_charging_full_power(unit: MockModbusUnit) -> None:
@@ -148,7 +153,7 @@ async def test_link_settings(unit: MockModbusUnit) -> None:
     VitaPower(unit, serial_number=SERIAL)
 
     assert unit.required_connect_delay == 1.0
-    assert unit.message_spacing == 0.03
+    assert unit.message_spacing == 0.1
 
 
 async def test_read_raw_redacts_serial(vitapower: VitaPower) -> None:
@@ -157,5 +162,8 @@ async def test_read_raw_redacts_serial(vitapower: VitaPower) -> None:
     holding = raw["holding"]
     assert 0x0743 not in holding
     assert 0x074A not in holding
+    assert 0x064A not in holding  # the inverter's serial
+    assert 0x02E0 not in holding  # the modules' serials
+    assert 0x0753 not in holding  # the Wi-Fi serial
     assert holding[0x0102] == 304
     assert 0x074B in holding  # the EMS version stays

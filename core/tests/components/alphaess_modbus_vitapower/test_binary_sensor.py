@@ -56,3 +56,31 @@ async def test_fault_bit_turns_the_sensor_on(
     await hass.async_block_till_done()
 
     assert hass.states.get("binary_sensor.vitapower_battery_fault").state == STATE_ON
+
+
+async def test_fault_codes_are_named(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_connection: MockModbusConnection,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test the bits set are listed by name, across every fault register."""
+    assert (
+        hass.states.get("binary_sensor.vitapower_inverter_fault").attributes["codes"]
+        == []
+    )
+
+    holding = mock_connection.for_unit(MOCK_UNIT_ID).holding
+    holding[0x043B] = 1  # grid over-voltage, fault 1
+    holding[0x044E] = 1 << 7  # watchdog, extended fault 2
+    holding[0x0437] = 1 << 11  # grid loss, warning 1
+    freezer.tick(timedelta(seconds=SCAN_INTERVAL))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    fault = hass.states.get("binary_sensor.vitapower_inverter_fault")
+    assert fault.state == STATE_ON
+    assert fault.attributes["codes"] == ["grid_ovp", "watchdog"]
+    warning = hass.states.get("binary_sensor.vitapower_inverter_warning")
+    assert warning.state == STATE_ON
+    assert warning.attributes["codes"] == ["grid_loss"]

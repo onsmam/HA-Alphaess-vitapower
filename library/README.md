@@ -23,11 +23,10 @@ connection is refused, so share one unit between everything that reads it.
 Its map is AlphaESS's SMILE layout, with differences that the library handles:
 
 - The serial number is at 0x0743 (mirrored at 0x0706). The ASCII string at
-  0x064A, which SMILE maps read as the serial, is something else here.
+  0x064A, which SMILE maps read as the serial, is the inverter's own serial.
 - 0x012C and 0x012D hold the BMS charge and discharge power limits.
-- 0x0441-0x0449 change layout between charging and discharging; nothing is read
-  from them. `Inverter.ac_power` (0x040C) and `Battery.dc_power` (0x0126) cover
-  the same ground.
+- 0x0448-0x0449 swap meaning between charging and discharging; nothing is read
+  from them. The reactive power at 0x0444-0x0445 is signed in the low word only.
 - 0x0453-0x0454 and 0x072C-0x073F answer with an exception, which fails a whole
   block read. Each component declares the ranges the device serves, so a read
   never bridges into them.
@@ -85,15 +84,15 @@ for name, error in report.failed.items():
 
 | Component | Registers | What it holds |
 | :--- | :--- | :--- |
-| `battery` | 0x0100-0x012D | voltage, current, state of charge and health, cell extremes and where they sit, BMS limits, warning and fault bitmasks, energy counters, DC power |
-| `inverter` | 0x0400-0x0440 | grid voltage, AC current and power, backup output voltage and current, grid frequency, temperature, fault bitmask |
+| `battery` | 0x0100-0x012D | voltage, current, state of charge and health, charge/discharge state and relays, cell extremes and where they sit, BMS limits and versions, warning and fault bitmasks, energy counters, DC power |
+| `inverter` | 0x0400-0x0447, 0x044B-0x044E | grid voltage, AC current and power, reactive and apparent power, backup output voltage, current and power, grid frequency, temperature, work mode, two warning and four fault bitmasks |
 | `dispatch` | 0x0880-0x0888 | remote dispatch: active, power, state-of-charge target, mode, duration |
 | `system` | 0x08D4-0x08D5 | system fault bitmask |
 | `settings` | 0x0800, 0x0850-0x0855 | maximum feed-in, discharge and charge cut-off state of charge |
-| `identity` | 0x0640-0x0649, 0x0743-0x0750 | serial number, inverter and ARM firmware, EMS version |
+| `identity` | 0x02E0-0x039F, 0x0640-0x0658, 0x0743-0x0758 | serial numbers (system, inverter, battery modules, Wi-Fi), inverter, slave and ARM firmware, EMS version |
 
-A readings poll costs four requests, the settings poll two, and the identity
-two more, once. Writing a dispatch costs one.
+A readings poll costs five requests, the settings poll two, and the identity
+four more, once. Writing a dispatch costs one.
 
 ### Measurements and settings refresh separately
 
@@ -112,6 +111,23 @@ await vitapower.async_update_settings()  # every few minutes
 
 The first poll of any kind reads the identity. A failed identity read does not
 fail the poll; it is tried again on each later readings poll that answers.
+
+### Status and fault codes
+
+The status registers and fault bitmasks come decoded as well: the names of the
+bits set, and an unnamed bit as `bit_N`.
+
+```python
+vitapower.inverter.work_mode_name   # "online", "fault", "update_arm", ...
+vitapower.battery.charge_state      # "disabled", "enabled", "forced"
+vitapower.battery.relay_state       # "open", "charge_closed", ...
+vitapower.battery.active_faults     # ["circuit_breaker_open"]
+vitapower.inverter.active_faults    # all four fault bitmasks
+vitapower.inverter.active_warnings  # both warning bitmasks
+vitapower.system.active_faults
+```
+
+The tables are in `alphaess_modbus_vitapower.codes`.
 
 ### The energy counters lag
 
@@ -209,8 +225,8 @@ the library does not model yet. The script only reads.
 ## How long a request waits
 
 The connection's default timeout, 10 seconds, applies. `VitaPower` asks the
-link for a 1 s pause after it opens and a 30 ms gap around each request, which
-is what the battery has been running with over its LAN port.
+link for a 1 s pause after it opens and a 100 ms gap around each request: the
+EMS wants at least 100 ms between requests from a Modbus TCP client.
 
 ## Debug logging
 

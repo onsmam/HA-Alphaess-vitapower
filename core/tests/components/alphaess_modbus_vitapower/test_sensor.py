@@ -159,3 +159,32 @@ async def test_daily_energy_restored(
 
     # The lifetime counter now reads 0.9 kWh.
     assert float(hass.states.get(DISCHARGED_TODAY).state) == pytest.approx(expected)
+
+
+async def test_status_and_identity(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_connection: MockModbusConnection,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test the decoded status sensors and what the battery says it is."""
+    assert hass.states.get("sensor.vitapower_work_mode").state == "online"
+    assert hass.states.get("sensor.vitapower_charge_state").state == "enabled"
+    assert hass.states.get("sensor.vitapower_battery_relays").state == "closed"
+    assert hass.states.get("sensor.vitapower_bms_firmware").state == "V1.02"
+    assert hass.states.get("sensor.vitapower_arm_firmware").state == "V0.025"
+    assert hass.states.get("sensor.vitapower_reactive_power").state == "-15"
+    # One sensor per module that reports a serial number.
+    assert (
+        hass.states.get("sensor.vitapower_battery_module_2_serial_number").state
+        == "MODREDACTED00002"
+    )
+    assert hass.states.get("sensor.vitapower_battery_module_3_serial_number") is None
+
+    holding = mock_connection.for_unit(MOCK_UNIT_ID).holding
+    holding[0x0440] = 4  # fault mode
+    holding[0x0103] = 0x0201  # forced charging
+    await _poll(hass, freezer)
+
+    assert hass.states.get("sensor.vitapower_work_mode").state == "fault"
+    assert hass.states.get("sensor.vitapower_charge_state").state == "forced"

@@ -6,6 +6,12 @@ from datetime import datetime
 from typing import Any, Self, override
 
 from alphaess_modbus_vitapower import VitaPower
+from alphaess_modbus_vitapower.codes import (
+    CHARGE_STATES,
+    DISCHARGE_STATES,
+    RELAY_STATES,
+    WORK_MODES,
+)
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -16,11 +22,13 @@ from homeassistant.components.sensor import (
 from homeassistant.const import (
     PERCENTAGE,
     EntityCategory,
+    UnitOfApparentPower,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
     UnitOfEnergy,
     UnitOfFrequency,
     UnitOfPower,
+    UnitOfReactivePower,
     UnitOfTemperature,
     UnitOfTime,
 )
@@ -192,6 +200,60 @@ SENSOR_DESCRIPTIONS: tuple[VitaPowerSensorDescription, ...] = (
         value_fn=lambda device: device.battery.max_discharge_current,
     ),
     VitaPowerSensorDescription(
+        key="max_charge_voltage",
+        translation_key="max_charge_voltage",
+        component="battery",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        suggested_display_precision=1,
+        value_fn=lambda device: device.battery.max_charge_voltage,
+    ),
+    VitaPowerSensorDescription(
+        key="min_discharge_voltage",
+        translation_key="min_discharge_voltage",
+        component="battery",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        suggested_display_precision=1,
+        value_fn=lambda device: device.battery.min_discharge_voltage,
+    ),
+    VitaPowerSensorDescription(
+        key="charge_state",
+        translation_key="charge_state",
+        component="battery",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(CHARGE_STATES.values()),
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda device: device.battery.charge_state,
+    ),
+    VitaPowerSensorDescription(
+        key="discharge_state",
+        translation_key="discharge_state",
+        component="battery",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(DISCHARGE_STATES.values()),
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda device: device.battery.discharge_state,
+    ),
+    VitaPowerSensorDescription(
+        key="relay_state",
+        translation_key="relay_state",
+        component="battery",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(RELAY_STATES.values()),
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda device: device.battery.relay_state,
+    ),
+    VitaPowerSensorDescription(
+        key="bms_firmware",
+        translation_key="bms_firmware",
+        component="battery",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda device: device.battery.bms_firmware,
+    ),
+    VitaPowerSensorDescription(
         key="capacity",
         translation_key="capacity",
         component="battery",
@@ -281,6 +343,43 @@ SENSOR_DESCRIPTIONS: tuple[VitaPowerSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
         value_fn=lambda device: device.inverter.backup_current,
+    ),
+    VitaPowerSensorDescription(
+        key="backup_power",
+        translation_key="backup_power",
+        component="inverter",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda device: device.inverter.backup_power,
+    ),
+    VitaPowerSensorDescription(
+        key="reactive_power",
+        translation_key="reactive_power",
+        component="inverter",
+        native_unit_of_measurement=UnitOfReactivePower.VOLT_AMPERE_REACTIVE,
+        device_class=SensorDeviceClass.REACTIVE_POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda device: device.inverter.reactive_power,
+    ),
+    VitaPowerSensorDescription(
+        key="apparent_power",
+        translation_key="apparent_power",
+        component="inverter",
+        native_unit_of_measurement=UnitOfApparentPower.VOLT_AMPERE,
+        device_class=SensorDeviceClass.APPARENT_POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda device: device.inverter.apparent_power,
+    ),
+    VitaPowerSensorDescription(
+        key="work_mode",
+        translation_key="work_mode",
+        component="inverter",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(WORK_MODES.values()),
+        value_fn=lambda device: device.inverter.work_mode_name,
     ),
     VitaPowerSensorDescription(
         key="grid_frequency",
@@ -373,6 +472,55 @@ SENSOR_DESCRIPTIONS: tuple[VitaPowerSensorDescription, ...] = (
 )
 
 
+# What the battery says it is; read once, when the entry sets up.
+IDENTITY_DESCRIPTIONS: tuple[VitaPowerSensorDescription, ...] = (
+    VitaPowerSensorDescription(
+        key="inverter_firmware",
+        translation_key="inverter_firmware",
+        component="identity",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda device: device.identity.firmware_inverter,
+    ),
+    VitaPowerSensorDescription(
+        key="slave_firmware",
+        translation_key="slave_firmware",
+        component="identity",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda device: device.identity.firmware_slave,
+    ),
+    VitaPowerSensorDescription(
+        key="arm_firmware",
+        translation_key="arm_firmware",
+        component="identity",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda device: device.identity.firmware_arm,
+    ),
+    VitaPowerSensorDescription(
+        key="inverter_serial",
+        translation_key="inverter_serial",
+        component="identity",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda device: device.identity.inverter_serial,
+    ),
+)
+
+
+def _module_serial(module: int) -> VitaPowerSensorDescription:
+    """The serial number of battery module ``module``, counted from 1."""
+    return VitaPowerSensorDescription(
+        key=f"module_{module}_serial",
+        translation_key="module_serial",
+        translation_placeholders={"module": str(module)},
+        component="identity",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda device: (
+            serials[module - 1]
+            if len(serials := device.identity.module_serials) >= module
+            else None
+        ),
+    )
+
+
 # Today's share of a lifetime counter, counted from local midnight. The
 # counters lag minutes behind, so energy moved just before midnight can land
 # on the next day.
@@ -406,9 +554,15 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the VitaPower sensor platform."""
+    identity = entry.runtime_data.readings.device.identity
+    modules = len(identity.module_serials)
     async_add_entities(
         VitaPowerSensor(entry.runtime_data, description)
-        for description in SENSOR_DESCRIPTIONS
+        for description in (
+            *SENSOR_DESCRIPTIONS,
+            *IDENTITY_DESCRIPTIONS,
+            *(_module_serial(module) for module in range(1, modules + 1)),
+        )
     )
     async_add_entities(
         VitaPowerDailyEnergySensor(entry.runtime_data, description)

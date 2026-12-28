@@ -6,6 +6,9 @@
         "state": {
           "on": "mdi:cloud-sync-outline"
         }
+      },
+      "inverter_warning": {
+        "default": "mdi:alert-outline"
       }
     },
     "number": {
@@ -24,11 +27,23 @@
       }
     },
     "sensor": {
+      "arm_firmware": {
+        "default": "mdi:chip"
+      },
+      "bms_firmware": {
+        "default": "mdi:chip"
+      },
       "charge_cutoff_soc": {
         "default": "mdi:battery-arrow-up-outline"
       },
+      "charge_state": {
+        "default": "mdi:battery-arrow-up"
+      },
       "discharge_cutoff_soc": {
         "default": "mdi:battery-arrow-down-outline"
+      },
+      "discharge_state": {
+        "default": "mdi:battery-arrow-down"
       },
       "dispatch_soc_target": {
         "default": "mdi:battery-sync-outline"
@@ -36,11 +51,33 @@
       "efficiency": {
         "default": "mdi:percent-outline"
       },
+      "inverter_firmware": {
+        "default": "mdi:chip"
+      },
+      "inverter_serial": {
+        "default": "mdi:identifier"
+      },
       "max_feed_in": {
         "default": "mdi:transmission-tower-export"
       },
+      "module_serial": {
+        "default": "mdi:identifier"
+      },
+      "relay_state": {
+        "default": "mdi:electric-switch"
+      },
+      "slave_firmware": {
+        "default": "mdi:chip"
+      },
       "state_of_health": {
         "default": "mdi:battery-heart-variant"
+      },
+      "work_mode": {
+        "default": "mdi:state-machine",
+        "state": {
+          "fault": "mdi:alert-circle",
+          "online": "mdi:check-network-outline"
+        }
       }
     },
     "switch": {

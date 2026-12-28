@@ -1,5 +1,5 @@
 {
-  "source": "VitaPower 3600 AC register scan scan_20261110_1820_laden_3680w.csv, charging at 3680 W from the app, no dispatch, serial replaced",
+  "source": "VitaPower 3600 AC register scan scan_20261110_1820_laden_3680w.csv, charging at 3680 W from the app, no dispatch, serials replaced",
   "raw": {
     "holding": {
       "1": 0,
@@ -260,11 +260,11 @@
       "1607": 12590,
       "1608": 12336,
       "1609": 13056,
-      "1610": 12854,
-      "1611": 12344,
-      "1612": 12852,
-      "1613": 12343,
-      "1614": 12597,
+      "1610": 18766,
+      "1611": 22098,
+      "1612": 17732,
+      "1613": 16707,
+      "1614": 21553,
       "1615": 0,
       "1616": 0,
       "1617": 0,

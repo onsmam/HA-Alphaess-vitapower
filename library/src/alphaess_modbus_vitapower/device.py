@@ -12,7 +12,7 @@ from modbus_connection.model import Device, Raw
 
 from .battery import Battery
 from .dispatch import DISPATCH_ADDRESS, STOP_REGISTERS, Dispatch, DispatchCommand
-from .identity import Identity
+from .identity import MODULE_SERIAL_FIELDS, Identity
 from .inverter import Inverter, System
 from .model import UpdateReport
 from .settings import Settings
@@ -25,16 +25,24 @@ _LOGGER = logging.getLogger(__name__)
 # The unit id the VitaPower answers on.
 DEFAULT_UNIT_ID: Final = 85
 
-# Link settings a VitaPower has been running with over its LAN port: a pause
-# after the link opens, and a quiet gap around each request.
+# Link settings: a pause after the link opens, and a gap of at least 100 ms
+# between requests, which the EMS asks of a Modbus TCP client.
 CONNECT_DELAY: Final = 1.0
-MESSAGE_SPACING: Final = 0.03
+MESSAGE_SPACING: Final = 0.1
 
 # Below this, on either side, the AC/DC ratio is mostly standby consumption:
 # at 200 W a VitaPower read 76 % and 99.5 %, at 300 W a plausible 89.7 %.
 EFFICIENCY_MIN_POWER: Final = 300
 
 _IDENTITY_ATTEMPTS = 3
+
+# The serial numbers async_read_raw(redact_serial=True) leaves out.
+SERIAL_FIELDS = (
+    Identity.serial_number,
+    Identity.inverter_serial,
+    Identity.wifi_serial,
+    *MODULE_SERIAL_FIELDS,
+)
 
 # Every component the readings poll reads.
 READING_COMPONENTS: Final[tuple[str, ...]] = (
@@ -229,7 +237,7 @@ class VitaPower(Device):
             names = ("identity", *READING_COMPONENTS, *SETTING_COMPONENTS)
         raw = await super().async_read_raw(names)
         if redact_serial and (holding := raw.get("holding")) is not None:
-            serial = Identity.serial_number
-            for address in range(serial.address, serial.address + serial.count):
-                holding.pop(address, None)
+            for field in SERIAL_FIELDS:
+                for address in range(field.address, field.address + field.count):
+                    holding.pop(address, None)
         return raw

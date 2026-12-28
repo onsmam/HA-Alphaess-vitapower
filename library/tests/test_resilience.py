@@ -55,7 +55,7 @@ async def test_silent_battery_raises_on_the_first_timeout(
 
     with pytest.raises(ModbusTimeoutError):
         await vitapower.async_update_readings()
-    assert len(unit.read_events) == 7  # setup's two, then the battery block
+    assert len(unit.read_events) == 10  # setup's four, a poll's five, the battery
 
 
 async def test_identity_retried_after_a_failed_setup(

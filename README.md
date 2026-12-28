@@ -42,13 +42,14 @@ expects. Readings refresh every 5 s, the configured limits every 5 minutes.
 
 | | Entities |
 | :--- | :--- |
-| Battery | state of charge, voltage, current, battery (DC) power, state of health, lowest/highest cell voltage and temperature, BMS charge/discharge power limits, capacity |
+| Battery | state of charge, voltage, current, battery (DC) power, state of health, lowest/highest cell voltage and temperature, BMS charge/discharge power limits, charge and discharge state (forced charging included), relays, charge/discharge cut-off voltage, capacity |
 | Energy | energy charged, discharged, charged from grid (`total_increasing`; the battery updates them in batches, minutes behind); energy charged from grid today and discharged today, back to 0 at local midnight |
-| Inverter | AC power, grid voltage, AC current, backup (EPS) output voltage and current, grid frequency, inverter temperature, conversion efficiency (worked out; unknown below 300 W) |
+| Inverter | AC power, grid voltage, AC current, work mode (online, fault, updating, …), backup (EPS) output voltage, current and power, reactive and apparent power, grid frequency, inverter temperature, conversion efficiency (worked out; unknown below 300 W) |
 | Dispatch | remote dispatch running (the vendor's cloud controls the battery through it), dispatch power, state-of-charge target, duration |
 | Settings | discharge and charge cut-off state of charge, maximum feed-in |
-| Control | control mode, power setpoint, calibration (see below) |
-| Faults | battery warning, battery fault, inverter fault, system fault (on for any bit; the codes are in the diagnostics) |
+| Control | control mode, power setpoint |
+| Faults | battery warning, battery fault, inverter warning, inverter fault, system fault: on for any code, with the active codes by name in the `codes` attribute |
+| Identity | inverter, slave, ARM and BMS firmware, inverter serial number, one serial number per battery module |
 
 For the energy dashboard: battery in `sensor.vitapower_energy_charged`, out
 `sensor.vitapower_energy_discharged`, power `sensor.vitapower_ac_power`.
@@ -77,26 +78,17 @@ Both entities come back as they were after a restart. If another client — such
 as the AlphaESS cloud — writes its own command, a warning is logged and the
 command is written again at the next renewal.
 
-### Calibration
+### A calibration run by AlphaESS
 
-A charge to the charge cut-off stops at "100 %", which the battery reports
-before its cells are really full. `switch.vitapower_calibration` charges past
-it, with an unreachable state-of-charge target, until the BMS reports the
-battery full (its maximum charge power drops to 0, three readings in a row);
-then it turns itself off and the battery follows the mode again. This balances
-the cells and lets the battery recalibrate its state of charge. After at most
-6 hours it ends anyway, with a warning in the log.
-
-Measured on a VitaPower 3600 AC: from "100 %" a full charge took another
-1.95 kWh (DC) — 15 minutes at 3600 W, then about an hour at the 1250 W the BMS
-allows — and about 0.7 kWh of it came back out above "100 %". Worth it now and
-then, not on every charge: [`examples/vitapower_calibration_automation.yaml`](examples/vitapower_calibration_automation.yaml)
-turns it on at night twice a month.
-
-While it runs it charges at full power, whatever the mode; while the mode is
-`on` with a setpoint of 0 or more it charges at that setpoint instead (0
-pauses it), so an automation can hold it down. The EV example below does that
-while the car charges. The switch comes back as it was after a restart.
+AlphaESS can calibrate the battery remotely. Their cloud controls the battery
+through the dispatch block, which the integration also writes: while the control
+mode is `on` or `off` it writes its own command every 60 s and would replace
+theirs, so it must be on `auto` while they run one.
+`sensor.vitapower_soc_calibration_status` shows the BMS's calibration status
+register (0x012F), read only. The DAO automation in `examples/` sets `auto`
+while it is not 0, whatever DAO asks, and follows DAO again once it is back
+to 0. It has read 0 so far: whether it changes during their calibration is
+not yet known, so watch it and the control mode the first time.
 
 ### Wiring DAO
 
@@ -144,26 +136,6 @@ restart.
 
 For `Uit` to hand the battery back to the app instead (as in the wiki), use
 `auto` in place of `off` in the automation's default.
-
-#### With an EV charger
-
-Balancing follows the grid meter, which also sees the car: while the car charges
-the battery would discharge into it. [`examples/dao_vitapower_automation_ev.yaml`](examples/dao_vitapower_automation_ev.yaml)
-replaces the automation above for a house with a charger. While the car charges
-it recomputes every 15 s:
-
-| DAO | Battery while the car charges |
-| :--- | :--- |
-| balance switch on | balances the house as if the car were not there: discharges what the house needs, or charges with the sun left over |
-| `Aan`, − setpoint | discharges as DAO planned |
-| `Aan`, + setpoint | charges as DAO planned, as far as the battery's phase stays within the main fuse (25 A) |
-| `Uit` | idle at 0 W |
-
-It needs the charger's status and power, the grid power, and the power, current
-and voltage on the battery's phase; the file lists which entities to replace.
-Because the battery's own power drops out of the sums, a copy that writes to two
-helpers instead of the battery's entities shows what it would do without
-touching the battery.
 
 DAO may also be pointed at the two entities directly (`"entity set power feedin":
 "number.vitapower_power_setpoint"`, `"entity set operating mode":
@@ -239,5 +211,4 @@ with `library-` tags, see [`library/RELEASING.md`](library/RELEASING.md).
    - DAO *Uit* → *off*: stil op 0 W.
 
    `Control mode` staat standaard op *auto*: er wordt niets geschreven tot DAO hem op Aan of Uit zet.
-5. Laadpaal: gebruik [`examples/dao_vitapower_automation_ev.yaml`](examples/dao_vitapower_automation_ev.yaml). Terwijl de auto laadt balanceert de accu alsof de auto er niet is (geen accustroom naar de auto) en laadt hij alleen zolang zijn fase onder de 25 A blijft. Vervang de sensoren bovenin het bestand door die van jou.
-6. Kalibratie: de schakelaar *Kalibratie* laadt door na "100 %" tot de BMS 0 W laadvermogen opgeeft (echt vol, cellen gebalanceerd) en zet zichzelf daarna uit. [`examples/vitapower_calibration_automation.yaml`](examples/vitapower_calibration_automation.yaml) zet hem twee keer per maand 's nachts aan.
+5. Kalibratie door AlphaESS op afstand: `Control mode` moet dan op *auto* staan, anders overschrijft de integratie elke 60 s hun dispatch. De DAO-automatisering zet *auto* zolang *SOC-kalibratiestatus* (0x012F) niet 0 is, en volgt DAO weer zodra hij terug op 0 staat. Of 0x012F tijdens hun kalibratie verandert is nog niet gezien: let er de eerste keer op.

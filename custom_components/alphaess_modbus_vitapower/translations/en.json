@@ -52,6 +52,9 @@
       "inverter_fault": {
         "name": "Inverter fault"
       },
+      "inverter_warning": {
+        "name": "Inverter warning"
+      },
       "system_fault": {
         "name": "System fault"
       }
@@ -78,8 +81,17 @@
       "ac_power": {
         "name": "AC power"
       },
+      "apparent_power": {
+        "name": "Apparent power"
+      },
+      "arm_firmware": {
+        "name": "ARM firmware"
+      },
       "backup_current": {
         "name": "Backup current"
+      },
+      "backup_power": {
+        "name": "Backup power"
       },
       "backup_voltage": {
         "name": "Backup voltage"
@@ -93,14 +105,32 @@
       "battery_voltage": {
         "name": "Battery voltage"
       },
+      "bms_firmware": {
+        "name": "BMS firmware"
+      },
       "capacity": {
         "name": "Capacity"
       },
       "charge_cutoff_soc": {
         "name": "Charge cut-off state of charge"
       },
+      "charge_state": {
+        "name": "Charge state",
+        "state": {
+          "disabled": "Disabled",
+          "enabled": "Enabled",
+          "forced": "Forced charging"
+        }
+      },
       "discharge_cutoff_soc": {
         "name": "Discharge cut-off state of charge"
+      },
+      "discharge_state": {
+        "name": "Discharge state",
+        "state": {
+          "disabled": "Disabled",
+          "enabled": "Enabled"
+        }
       },
       "dispatch_duration": {
         "name": "Dispatch duration"
@@ -135,6 +165,12 @@
       "grid_voltage": {
         "name": "Grid voltage"
       },
+      "inverter_firmware": {
+        "name": "Inverter firmware"
+      },
+      "inverter_serial": {
+        "name": "Inverter serial number"
+      },
       "inverter_temperature": {
         "name": "Inverter temperature"
       },
@@ -149,6 +185,9 @@
       },
       "max_charge_power": {
         "name": "Maximum charge power"
+      },
+      "max_charge_voltage": {
+        "name": "Charge cut-off voltage"
       },
       "max_discharge_current": {
         "name": "Maximum discharge current"
@@ -165,13 +204,48 @@
       "min_cell_voltage": {
         "name": "Lowest cell voltage"
       },
+      "min_discharge_voltage": {
+        "name": "Discharge cut-off voltage"
+      },
+      "module_serial": {
+        "name": "Battery module {module} serial number"
+      },
+      "reactive_power": {
+        "name": "Reactive power"
+      },
+      "relay_state": {
+        "name": "Battery relays",
+        "state": {
+          "open": "Open",
+          "discharge_closed": "Discharge relay closed",
+          "charge_closed": "Charge relay closed",
+          "closed": "Closed"
+        }
+      },
+      "slave_firmware": {
+        "name": "Slave firmware"
+      },
+      "soc_calibration": {
+        "name": "SOC calibration status"
+      },
       "state_of_health": {
         "name": "State of health"
-      }
-    },
-    "switch": {
-      "calibration": {
-        "name": "Calibration"
+      },
+      "work_mode": {
+        "name": "Work mode",
+        "state": {
+          "wait": "Waiting",
+          "online": "Online",
+          "ups": "UPS",
+          "bypass": "Bypass",
+          "fault": "Fault",
+          "dc": "DC",
+          "self_test": "Self-test",
+          "check": "Check",
+          "update_master": "Updating master",
+          "update_slave": "Updating slave",
+          "update_arm": "Updating ARM"
+        }
       }
     }
   },

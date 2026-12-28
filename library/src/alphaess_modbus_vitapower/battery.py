@@ -4,13 +4,22 @@ from __future__ import annotations
 
 from modbus_connection.model import gauge, integer, uint32
 
+from .codes import (
+    BATTERY_FAULTS,
+    BATTERY_WARNINGS,
+    CHARGE_STATES,
+    DISCHARGE_STATES,
+    RELAY_STATES,
+    active_codes,
+    format_version,
+)
 from .model import VitaPowerComponent
 
 
 class Battery(VitaPowerComponent):
     """State of charge, cells, BMS limits and the battery's energy counters.
 
-    One block from 0x0100 to 0x012D, read in a single request. Current and
+    One block from 0x0100 to 0x012F, read in a single request. Current and
     power are positive while discharging and negative while charging.
     """
 
@@ -19,9 +28,9 @@ class Battery(VitaPowerComponent):
     """Negative while charging."""
     soc = gauge(0x0102, 0.1, signed=False, unit="%")
     status = integer(0x0103, signed=False)
-    """Undocumented; 257 in every scan so far."""
+    """High byte charge state, low byte discharge state; see ``charge_state``."""
     relay_status = integer(0x0104, signed=False)
-    """Undocumented; 3 in every scan so far."""
+    """Which relays are closed; see ``relay_state``."""
 
     min_cell_voltage_pack = integer(0x0105, signed=False)
     min_cell_voltage_cell = integer(0x0106, signed=False)
@@ -42,13 +51,16 @@ class Battery(VitaPowerComponent):
     max_charge_voltage = gauge(0x0113, 0.1, signed=False, unit="V")
     min_discharge_voltage = gauge(0x0114, 0.1, signed=False, unit="V")
     bms_version = integer(0x0115, signed=False)
+    """The BMU software: 102 is V1.02; see ``bms_firmware``."""
+    lmu_version = integer(0x0116, signed=False)
+    iso_version = integer(0x0117, signed=False)
     module_count = integer(0x0118, signed=False)
     capacity = gauge(0x0119, 0.1, signed=False, unit="kWh")
     soh = gauge(0x011B, 0.1, signed=False, unit="%")
     warning = uint32(0x011C)
-    """Warning bitmask; the bits are undocumented, 0 is no warning."""
+    """Warning bitmask, 0 is no warning; see ``active_warnings``."""
     fault = uint32(0x011E)
-    """Fault bitmask; the bits are undocumented, 0 is no fault."""
+    """Fault bitmask, 0 is no fault; see ``active_faults``."""
 
     energy_charged = uint32(0x0120, scale=0.1, unit="kWh")
     """Updated in batches by the battery, minutes behind, not live."""
@@ -61,3 +73,48 @@ class Battery(VitaPowerComponent):
     """The BMS charge limit: battery voltage times ``max_charge_current``."""
     max_discharge_power = integer(0x012D, signed=False, unit="W")
     """The BMS discharge limit: battery voltage times ``max_discharge_current``."""
+    soc_calibration = integer(0x012F, signed=False)
+    """The BMS's state-of-charge calibration status; 0 in every scan so far.
+
+    Read only. 0x012E between it and the limits is never written.
+    """
+
+    @property
+    def active_warnings(self) -> list[str] | None:
+        """The names of the warnings set in ``warning``."""
+        return (
+            None
+            if self.warning is None
+            else active_codes(self.warning, BATTERY_WARNINGS)
+        )
+
+    @property
+    def active_faults(self) -> list[str] | None:
+        """The names of the faults set in ``fault``."""
+        return None if self.fault is None else active_codes(self.fault, BATTERY_FAULTS)
+
+    @property
+    def charge_state(self) -> str | None:
+        """Whether the BMS lets the battery charge: disabled, enabled or forced."""
+        if self.status is None:
+            return None
+        return CHARGE_STATES.get(self.status >> 8)
+
+    @property
+    def discharge_state(self) -> str | None:
+        """Whether the BMS lets the battery discharge: disabled or enabled."""
+        if self.status is None:
+            return None
+        return DISCHARGE_STATES.get(self.status & 0xFF)
+
+    @property
+    def relay_state(self) -> str | None:
+        """Which relays are closed: open, discharge_closed, charge_closed, closed."""
+        if self.relay_status is None:
+            return None
+        return RELAY_STATES.get(self.relay_status)
+
+    @property
+    def bms_firmware(self) -> str | None:
+        """The BMU software as a version, such as ``V1.02``."""
+        return format_version(self.bms_version)

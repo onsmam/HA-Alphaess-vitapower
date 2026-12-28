@@ -65,12 +65,15 @@ Bijgevoegd:
 | 0x0112 | u16 | 0,1 | A | Max ontlaadstroom (BMS) | 156,7 |
 | 0x0113 | u16 | 0,1 | V | Max laadspanning | 43,2 |
 | 0x0114 | u16 | 0,1 | V | Min ontlaadspanning | 36,0 |
-| 0x0115 | u16 | – | – | BMS-versie | 102 |
+| 0x0103 | u16 | – | – | Batterijstatus: hoog byte laadstatus (0 uit, 1 toegestaan, 2 geforceerd laden), laag byte ontlaadstatus (0 uit, 1 toegestaan) | 257 |
+| 0x0104 | u16 | – | – | Relais: 0 open, 1 ontlaadrelais dicht, 2 laadrelais dicht, 3 beide dicht | 3 |
+| 0x0115 | u16 | – | – | BMS-versie: 102 = V1.02 | 102 |
+| 0x0116 / 0x0117 | u16 | – | – | LMU- / ISO-versie (zelfde notatie) | 0 |
 | 0x0118 | u16 | – | – | Aantal modules | 3 |
 | 0x0119 | u16 | 0,1 | kWh | Capaciteit | 12,0 |
 | 0x011B | u16 | 0,1 | % | SOH | 100,0 |
-| 0x011C–1D | u32 | – | – | Batterij-waarschuwing (bitmask) | 0 |
-| 0x011E–1F | u32 | – | – | Batterij-fout (bitmask) | 0 |
+| 0x011C–1D | u32 | – | – | Batterij-waarschuwing (bitmask, 13 bits, §12) | 0 |
+| 0x011E–1F | u32 | – | – | Batterij-fout (bitmask, 17 bits, §12) | 0 |
 | 0x0127 | u16 | – | – | Resterende tijd (SMILE) | altijd 0 |
 | **0x012C** | u16 | 1 | W | **Max laadvermogen** = 0x0100 × 0x0111 (VitaPower-specifiek) | 2393 → 6327 |
 | **0x012D** | u16 | 1 | W | **Max ontlaadvermogen** = 0x0100 × 0x0112 (VitaPower-specifiek) | 6060–6327 |
@@ -88,24 +91,26 @@ Bijgevoegd:
 | 0x041C | u16 | 0,01 | Hz | Netfrequentie | 49,97–50,00 |
 | 0x041D–0x042B | – | – | – | PV-strings | 0 (geen PV-ingang) |
 | 0x0435 | i16 | 0,1 | °C | Omvormertemperatuur | 26 → 37 bij 3,7 kW |
-| 0x0436–0x043C | – | – | – | Omvormer-waarschuwing/fout | 0 |
-| 0x043A–3B | u32 | – | – | Omvormer-fout (bitmask) | 0 |
+| 0x0436–37 / 0x0438–39 | u32 | – | – | Omvormer-waarschuwing 1 / 2 (bitmask, §12) | 0 |
+| 0x043A–3B / 0x043C–3D | u32 | – | – | Omvormer-fout 1 / 2 (bitmask, §12) | 0 |
 | 0x043E | – | – | – | PV-energie | 0 |
-| 0x0440 | u16 | – | – | Werkmodus | 1 constant |
+| 0x0440 | u16 | – | – | Werkmodus: 0 wachten, 1 online, 2 UPS, 3 bypass, 4 storing, 5 DC, 6 zelftest, 7 controle, 8–10 update master/slave/ARM | 1 |
+| 0x044B–4C / 0x044D–4E | u32 | – | – | Omvormer, uitgebreide fout 1 / 2 (bitmask, §12) | 0 |
 
-**Niet gebruiken – 0x0441–0x0449 (VitaPower-specifiek, inconsistent):**
-0x0441–43 = kopie DC V/I/P. Bij ontladen: 0x0445 klein ± getal (blindvermogen?), 0x0447 = |AC P|,
-0x0448 = arbeidsfactor × 0,0001 (0,9996), 0x0449 = frequentie. Bij laden: 0x0447 = |AC P|,
-**0x0448 = frequentie, 0x0449 = 0** → layout verschuift. 0x040C en 0x0126 dekken dit af.
+**0x0441–0x0449:** 0x0441 = batterijspanning (× 0,1 V), 0x0442 = batterijstroom (signed,
+× 0,1 A), 0x0443 = batterijvermogen (signed W), 0x0444–45 = **blindvermogen** (signed, alleen in het
+lage woord: 0x0444 blijft 0, ook als het negatief is), 0x0446–47 = **schijnbaar vermogen** (VA).
+**Niet gebruiken: 0x0448–0x0449**: bij ontladen 0x0448 = ~10000 en 0x0449 = frequentie, bij laden
+0x0448 = frequentie en 0x0449 = 0.
 
 ### 3.4 Identificatie & systeem
 
 | Reg | Type | Betekenis | Waarde |
 |---|---|---|---|
 | 0x0640 (5) | string | Omvormer-firmware | `V3.05.011` |
-| 0x0645 (5) | string | ARM-firmware | `V2.01.003` |
-| 0x064A (15) | string | **Niet** het serienummer (senalse leest hier SN) | `2608240715` |
-| 0x0654 (3) | string | Onbekende firmware | `V0.025` |
+| 0x0645 (5) | string | Slave-firmware (de app noemt dit ARM) | `V2.01.003` |
+| 0x064A (10) | string | Serienummer van de **omvormer** (niet van het systeem) | `INVREDACT1` (vervangen) |
+| 0x0654 (5) | string | ARM-firmware | `V0.025` |
 | 0x0700 | u16 | ? | 100 |
 | 0x0703–05 / 0x0740–42 | 3× u16 | Systeemtijd (§2) | klopt |
 | 0x0706–0D / 0x0743–4A | string | **Serienummer** (15 tekens) | `ALG0…` |
@@ -167,7 +172,7 @@ Geen register voor rendement gevonden → berekenen: ontladen AC/DC, laden DC/AC
 2. **0x0120 vs 0x0124**: DC- vs AC-kant? 0x0124 ligt steeds boven 0x0120 (0,3 vs 0,2 kWh, 0,5 vs 0,4 kWh).
 3. ~~Dispatch schrijven is nog niet getest~~ **Getest op 26-11-2026**, zie §10.
 4. **Welke app-modus schakelt de cloud-dispatch uit?** In geen van de tests van §10 greep de cloud in; blijft te volgen.
-5. Betekenis 0x0103 (257), 0x0104 (3), 0x0700, 0x0805, 0x040E, 0x0445, 0x064A/0x0654, 0x0411 (24 na omvormerwissel).
+5. ~~Betekenis 0x0103, 0x0104, 0x040E, 0x0445, 0x064A/0x0654~~ opgehelderd (§3, §12). Nog open: 0x0700, 0x0805, 0x0411 (24 na omvormerwissel).
 6. Update-interval van de energietellers exact bepalen (minuten achter, in batches).
 7. **0x0149–0x014B**: drie waarden die met de belasting mee opwarmen (+2,4 °C bij 5 min 3,6 kW), maar onder de laagste celtemperatuur liggen: waarschijnlijk een temperatuur per module (sensor onbekend), × 0,1 °C.
 8. **Module-indicatie in de app**: tijdens laden met 3,6 kW toonde de app de twee uitbreidingsmodules als "ontladen" (~1,2 kW elk). De celspanningen bleven daarna binnen 5 mV; geen teken van overbelasting. Ongeklaard.
@@ -177,9 +182,9 @@ Geen register voor rendement gevonden → berekenen: ontladen AC/DC, laden DC/AC
 - **Verbinding lenen** van een `modbus_connection` config entry (TCP, unit 85); nooit zelf openen. Lost het één-client-probleem op zolang alles via die entry loopt.
 - **Blokreads** per groep, max ~100 registers; scans gebruikten 16-registerblokken zonder problemen. Groepen:
   `0x0100–0x012D`, `0x0400–0x0440`, `0x0640–0x0656` (strings), `0x0740–0x0750`, `0x0800–0x0810`, `0x0850–0x0855`, `0x0880–0x0889`, `0x08D4–0x08D5`, `0x1000`.
-  **Uitsluiten:** 0x0453, 0x072C–0x073F, 0x0441–0x0449.
+  **Uitsluiten:** 0x0453, 0x072C–0x073F, 0x0448–0x0449.
 - **Pollintervallen**: vermogen 5 s, SOC/spanning/stroom 30 s, tellers/temperaturen/limieten 60 s, instellingen 300 s, firmware/SN bij start.
-- **Device info** uit 0x0743 (SN, niet 0x064A) en 0x0640/0x0645/EMS-versie.
+- **Device info** uit 0x0743 (SN, niet 0x064A, dat is de omvormer) en de EMS-versie.
 - **Niet aanmaken** (altijd 0 / niet aanwezig): grid- en PV-meter, PV-strings, PV-energie, backup, netbeveiliging, 0x0127.
 - **Schrijven (later):** dispatch als één FC16-write van 9 registers vanaf 0x0880:
   `[1, 0, 32000+P, 0, 32000, 2, round(SOC/0.4), 0, duur]` (P: + ontladen / − laden, begrens ±3680).
@@ -262,7 +267,7 @@ van een andere VitaPower (8 kWh, 2 modules, 26,7 V), met dezelfde adressen.
 | 0x0113 / 0x0114 | laad- / ontlaad-afkapspanning (×0,1 V) | 43,2 / 36,0 V |
 | 0x0127–0x012B | resterende tijd, SOC-velden | 0 |
 | 0x012E | `BATTERY_MOS_CONTROL` (RW) | niet lezen, **nooit schrijven** |
-| 0x012F | `BATTERY_SOC_CALIBRATION` | 0; wordt gelogd door `tools/vitapower_dispatch_test.py` om te zien of het tijdens het afronden van een volle lading verandert |
+| 0x012F | `BATTERY_SOC_CALIBRATION`, alleen-lezen | 0; sensor *SOC-kalibratiestatus*, om te zien wat het doet tijdens een kalibratie door AlphaESS |
 | 0x040E / 0x0411 | backup-spanning (×0,1 V) / -stroom (×0,1 A) | 236 V / 2,4 A; sensoren *Backupspanning* / *Backupstroom* |
 | 0x064A | serienummer van de omvormer (ASCII) | verklaart de "andere" string op 0x064A |
 | 0x0703–0x0705, 0x0740–0x0742 | systeemklok, bytes: jaar−2000 / maand, dag / uur, minuut / seconde | `0x1A0C 0x0110 0x2E23` = 01-12-2026 16:46:35 |
@@ -270,7 +275,12 @@ van een andere VitaPower (8 kWh, 2 modules, 26,7 V), met dezelfde adressen.
 | 0x0808–0x080E | IP-methode, IP, netmasker, gateway | IP van de LAN-poort |
 | 0x080F | Modbus-adres | 85 |
 | 0x0810 | baudrate-code | 1 |
+| 0x02E0–0x039F | serienummers batterijmodules, 16 registers per module (max. 12) | één per module |
+| 0x0753–0x0758 | serienummer Wi-Fi-module | leeg |
+| 0x0850 | ontlaadgrens | **1 % per stap** (ruw 10 = 10 % in de app) |
+| 0x0885 | dispatch-modus: 2 SOC-sturing; de andere modi vragen PV en zijn hier niet van toepassing | alleen 2 wordt geschreven |
 | 0x0887–0x0888 | dispatch-duur | andere unit: 12 uur werkt |
+| 0x0889 | stroomrichting (0–5) | batterij en cloud schrijven 255 |
 | 0x08B0–0x08C1 | digitale uit- en ingangen van de EMS | 0 |
 | 0x1000 | landinstelling netregels | (andere unit: 38) |
 
@@ -283,3 +293,20 @@ nog ~15 min 3600 W, dan zet de BMS het maximale laadvermogen (0x012C) op ~1250 W
 tot 15:53, en daarna op 0: vol. Na "100 %" ging er nog 2,67 kWh (DC) in; van
 38 % tot vol 9,5 kWh DC. De SOC-schatting liep dus voor; 0x012C = 0 is het
 betrouwbare teken dat de batterij vol is.
+
+## 12. Status- en foutcodes
+
+De library zet de bitmasks om in namen (`alphaess_modbus_vitapower.codes`); de
+integratie toont ze als attribuut `codes` van de probleemsensoren en in de
+diagnostiek. Een bit zonder naam verschijnt als `bit_N`.
+
+| Register | Tabel | Bits |
+|---|---|---|
+| 0x011C–1D batterij-waarschuwing | `BATTERY_WARNINGS` | 13 (temperatuur, stroom, celspanning, BMS-communicatie, …) |
+| 0x011E–1F batterij-fout | `BATTERY_FAULTS` | 17 (MOS, stroomonderbreker, communicatie master/slave, isolatie, …) |
+| 0x0436–39 omvormer-waarschuwing 1/2 | `INVERTER_WARNINGS_1/2` | 2 × 32 (net, temperatuur, vermogensbegrenzing, …) |
+| 0x043A–3D omvormer-fout 1/2 | `INVERTER_FAULTS_1/2` | 2 × 32 (net-OVP/UVP, bus, isolatie, batterij, uitgang, …) |
+| 0x044B–4E omvormer, uitgebreide fout 1/2 | `INVERTER_EXTENDED_FAULTS_1/2` | 32 + 26 (sensoren, relais, watchdog, parallel, …) |
+| 0x08D4–D5 systeemfout | `SYSTEM_FAULTS` | 17 (netwerkkaart, RTC, EEPROM, BMS weg, backup-overbelasting, …) |
+
+Tussen requests houdt de library minimaal 100 ms aan.

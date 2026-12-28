@@ -52,6 +52,9 @@
       "inverter_fault": {
         "name": "Omvormerfout"
       },
+      "inverter_warning": {
+        "name": "Omvormerwaarschuwing"
+      },
       "system_fault": {
         "name": "Systeemfout"
       }
@@ -78,8 +81,17 @@
       "ac_power": {
         "name": "AC-vermogen"
       },
+      "apparent_power": {
+        "name": "Schijnbaar vermogen"
+      },
+      "arm_firmware": {
+        "name": "ARM-firmware"
+      },
       "backup_current": {
         "name": "Backupstroom"
+      },
+      "backup_power": {
+        "name": "Backupvermogen"
       },
       "backup_voltage": {
         "name": "Backupspanning"
@@ -93,14 +105,32 @@
       "battery_voltage": {
         "name": "Batterijspanning"
       },
+      "bms_firmware": {
+        "name": "BMS-firmware"
+      },
       "capacity": {
         "name": "Capaciteit"
       },
       "charge_cutoff_soc": {
         "name": "Laadgrens SOC"
       },
+      "charge_state": {
+        "name": "Laadstatus",
+        "state": {
+          "disabled": "Uitgeschakeld",
+          "enabled": "Toegestaan",
+          "forced": "Geforceerd laden"
+        }
+      },
       "discharge_cutoff_soc": {
         "name": "Ontlaadgrens SOC"
+      },
+      "discharge_state": {
+        "name": "Ontlaadstatus",
+        "state": {
+          "disabled": "Uitgeschakeld",
+          "enabled": "Toegestaan"
+        }
       },
       "dispatch_duration": {
         "name": "Dispatch-duur"
@@ -135,6 +165,12 @@
       "grid_voltage": {
         "name": "Netspanning"
       },
+      "inverter_firmware": {
+        "name": "Omvormerfirmware"
+      },
+      "inverter_serial": {
+        "name": "Serienummer omvormer"
+      },
       "inverter_temperature": {
         "name": "Omvormertemperatuur"
       },
@@ -149,6 +185,9 @@
       },
       "max_charge_power": {
         "name": "Maximaal laadvermogen"
+      },
+      "max_charge_voltage": {
+        "name": "Laad-afkapspanning"
       },
       "max_discharge_current": {
         "name": "Maximale ontlaadstroom"
@@ -165,13 +204,48 @@
       "min_cell_voltage": {
         "name": "Laagste celspanning"
       },
+      "min_discharge_voltage": {
+        "name": "Ontlaad-afkapspanning"
+      },
+      "module_serial": {
+        "name": "Serienummer batterijmodule {module}"
+      },
+      "reactive_power": {
+        "name": "Blindvermogen"
+      },
+      "relay_state": {
+        "name": "Batterijrelais",
+        "state": {
+          "open": "Open",
+          "discharge_closed": "Ontlaadrelais dicht",
+          "charge_closed": "Laadrelais dicht",
+          "closed": "Dicht"
+        }
+      },
+      "slave_firmware": {
+        "name": "Slave-firmware"
+      },
+      "soc_calibration": {
+        "name": "SOC-kalibratiestatus"
+      },
       "state_of_health": {
         "name": "Gezondheid (SOH)"
-      }
-    },
-    "switch": {
-      "calibration": {
-        "name": "Kalibratie"
+      },
+      "work_mode": {
+        "name": "Werkmodus",
+        "state": {
+          "wait": "Wachten",
+          "online": "Online",
+          "ups": "UPS",
+          "bypass": "Bypass",
+          "fault": "Storing",
+          "dc": "DC",
+          "self_test": "Zelftest",
+          "check": "Controle",
+          "update_master": "Master bijwerken",
+          "update_slave": "Slave bijwerken",
+          "update_arm": "ARM bijwerken"
+        }
       }
     }
   },

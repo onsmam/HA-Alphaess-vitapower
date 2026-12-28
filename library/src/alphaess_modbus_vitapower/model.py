@@ -20,9 +20,11 @@ READABLE_RANGES: tuple[Range, ...] = (
     (0x0081, 0x0081),
     (0x0090, 0x00B6),
     (0x0100, 0x0148),
-    # 0x0441-0x0449 answer, but change layout between charging and
+    # The battery modules' serial numbers.
+    (0x02E0, 0x039F),
+    # 0x0448-0x0449 answer, but swap meaning between charging and
     # discharging; nothing is read from them.
-    (0x0400, 0x0440),
+    (0x0400, 0x0447),
     (0x044A, 0x0452),
     (0x0640, 0x0658),
     (0x0700, 0x072B),
@@ -39,5 +41,5 @@ class VitaPowerComponent(Component):
 
     register_ranges = READABLE_RANGES
     # Full scans read 16-register blocks without trouble; the largest block
-    # here (the battery) is 46 registers, well inside one request.
+    # read in one request here is 100 registers, of the 125 FC03 allows.
     max_span = 100

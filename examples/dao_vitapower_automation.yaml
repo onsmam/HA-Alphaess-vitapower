@@ -10,6 +10,10 @@
 #   DAO Aan, + / - setpoint -> on: charge (+) or discharge (-) at that power,
 #                             up to 3680 W, also to feed in at high prices
 #   DAO Uit                -> off: hold the battery idle at 0 W
+#
+# While the BMS's SOC calibration status is not 0, as during a calibration run
+# by AlphaESS, it sets auto whatever DAO asks, so their dispatch is not
+# replaced; once it is back to 0, DAO's plan applies again.
 alias: DAO -> VitaPower
 description: Copies DAO's battery plan to the AlphaESS VitaPower.
 mode: queued
@@ -19,15 +23,23 @@ triggers:
       - input_number.dao_vitapower_vermogen
       - input_select.dao_vitapower_modus
       - input_boolean.dao_vitapower_balanceren
+      - sensor.vitapower_soc_calibration_status
   - trigger: homeassistant
     event: start
 conditions: []
 actions:
   - choose:
       - conditions:
-          - condition: state
-            entity_id: input_boolean.dao_vitapower_balanceren
-            state: "on"
+          - condition: or
+            conditions:
+              - condition: state
+                entity_id: input_boolean.dao_vitapower_balanceren
+                state: "on"
+              # Calibration by AlphaESS: hand the battery to them.
+              - condition: template
+                value_template: >-
+                  {{ states('sensor.vitapower_soc_calibration_status')
+                     not in ['0', 'unknown', 'unavailable'] }}
         sequence:
           - action: select.select_option
             target:

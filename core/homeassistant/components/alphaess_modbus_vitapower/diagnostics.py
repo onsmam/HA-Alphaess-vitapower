@@ -10,7 +10,13 @@ from homeassistant.core import HomeAssistant
 
 from .coordinator import VitaPowerConfigEntry
 
-TO_REDACT = {CONF_HOST, "serial_number"}
+TO_REDACT = {
+    CONF_HOST,
+    "serial_number",
+    "inverter_serial",
+    "module_serials",
+    "wifi_serial",
+}
 
 
 async def async_get_config_entry_diagnostics(
@@ -25,23 +31,39 @@ async def async_get_config_entry_diagnostics(
         read_error = type(err).__name__
 
     battery = device.battery
+    inverter = device.inverter
+    identity = device.identity
     return async_redact_data(
         {
             "entry": dict(entry.data),
             "serial_number": device.serial_number,
+            "inverter_serial": identity.inverter_serial,
+            "module_serials": identity.module_serials,
+            "wifi_serial": identity.wifi_serial,
             "firmware": {
-                "ems": device.identity.ems_version,
-                "inverter": device.identity.firmware_inverter,
-                "arm": device.identity.firmware_arm,
-                "bms": battery.bms_version,
+                "ems": identity.ems_version,
+                "inverter": identity.firmware_inverter,
+                "slave": identity.firmware_slave,
+                "arm": identity.firmware_arm,
+                "bms": battery.bms_firmware,
+                "lmu": battery.lmu_version,
+                "iso": battery.iso_version,
             },
             "readings_failed": sorted(entry.runtime_data.readings.data.failed),
             "settings_failed": sorted(entry.runtime_data.settings.data.failed),
+            "status": {
+                "work_mode": inverter.work_mode_name,
+                "charge_state": battery.charge_state,
+                "discharge_state": battery.discharge_state,
+                "relay_state": battery.relay_state,
+                "soc_calibration": battery.soc_calibration,
+            },
             "fault_codes": {
-                "battery_warning": battery.warning,
-                "battery_fault": battery.fault,
-                "inverter_fault": device.inverter.fault,
-                "system_fault": device.system.fault,
+                "battery_warning": battery.active_warnings,
+                "battery_fault": battery.active_faults,
+                "inverter_warning": inverter.active_warnings,
+                "inverter_fault": inverter.active_faults,
+                "system_fault": device.system.active_faults,
             },
             "cells": {
                 "min_voltage": [

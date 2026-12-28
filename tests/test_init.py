@@ -19,7 +19,7 @@ from custom_components.alphaess_modbus_vitapower.const import DOMAIN, SCAN_INTER
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from . import MOCK_OTHER_SERIAL, MOCK_SERIAL, MOCK_UNIT_ID, seed_vitapower
 
@@ -34,6 +34,32 @@ async def test_setup_and_unload(
     await hass.async_block_till_done()
 
     assert init_integration.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_removes_the_calibration_switch(
+    hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
+    mock_config_entry: MockConfigEntry,
+    mock_get_unit: object,
+) -> None:
+    """Test the calibration switch of earlier versions is removed."""
+    mock_config_entry.add_to_hass(hass)
+    entity_registry.async_get_or_create(
+        "switch",
+        DOMAIN,
+        f"{MOCK_SERIAL}_calibration",
+        config_entry=mock_config_entry,
+    )
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert (
+        entity_registry.async_get_entity_id(
+            "switch", DOMAIN, f"{MOCK_SERIAL}_calibration"
+        )
+        is None
+    )
 
 
 async def test_device_info(

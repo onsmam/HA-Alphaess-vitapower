@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import override
+from typing import Any, override
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
@@ -28,19 +28,24 @@ class VitaPowerBinarySensorDescription(
 
     value_fn: Callable[[VitaPower], bool | int | None]
     """A flag, or a bitmask that is on while any bit is set."""
+    codes_fn: Callable[[VitaPower], list[str] | None] | None = None
+    """The names of the bits set, shown as the ``codes`` attribute."""
 
 
-def _fault(
-    key: str, component: str, value_fn: Callable[[VitaPower], int | None]
+def _problem(
+    key: str, component: str, codes_fn: Callable[[VitaPower], list[str] | None]
 ) -> VitaPowerBinarySensorDescription:
-    """A fault bitmask whose bits are undocumented: on for any of them."""
+    """On while any warning or fault bit is set; their names as ``codes``."""
     return VitaPowerBinarySensorDescription(
         key=key,
         translation_key=key,
         component=component,
         device_class=BinarySensorDeviceClass.PROBLEM,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=value_fn,
+        value_fn=lambda device: (
+            None if (codes := codes_fn(device)) is None else bool(codes)
+        ),
+        codes_fn=codes_fn,
     )
 
 
@@ -52,10 +57,17 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[VitaPowerBinarySensorDescription, ...] = (
         device_class=BinarySensorDeviceClass.RUNNING,
         value_fn=lambda device: device.dispatch.active,
     ),
-    _fault("battery_warning", "battery", lambda device: device.battery.warning),
-    _fault("battery_fault", "battery", lambda device: device.battery.fault),
-    _fault("inverter_fault", "inverter", lambda device: device.inverter.fault),
-    _fault("system_fault", "system", lambda device: device.system.fault),
+    _problem(
+        "battery_warning", "battery", lambda device: device.battery.active_warnings
+    ),
+    _problem("battery_fault", "battery", lambda device: device.battery.active_faults),
+    _problem(
+        "inverter_warning", "inverter", lambda device: device.inverter.active_warnings
+    ),
+    _problem(
+        "inverter_fault", "inverter", lambda device: device.inverter.active_faults
+    ),
+    _problem("system_fault", "system", lambda device: device.system.active_faults),
 )
 
 
@@ -81,3 +93,10 @@ class VitaPowerBinarySensor(VitaPowerEntity, BinarySensorEntity):
     def is_on(self) -> bool | None:
         value = self.entity_description.value_fn(self.coordinator.device)
         return None if value is None else bool(value)
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if (codes_fn := self.entity_description.codes_fn) is None:
+            return None
+        return {"codes": codes_fn(self.coordinator.device) or []}

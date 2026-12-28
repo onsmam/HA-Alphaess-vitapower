@@ -69,6 +69,9 @@
       "slave_firmware": {
         "default": "mdi:chip"
       },
+      "soc_calibration": {
+        "default": "mdi:battery-sync-outline"
+      },
       "state_of_health": {
         "default": "mdi:battery-heart-variant"
       },
@@ -77,14 +80,6 @@
         "state": {
           "fault": "mdi:alert-circle",
           "online": "mdi:check-network-outline"
-        }
-      }
-    },
-    "switch": {
-      "calibration": {
-        "default": "mdi:battery-heart-variant",
-        "state": {
-          "on": "mdi:battery-charging-high"
         }
       }
     }

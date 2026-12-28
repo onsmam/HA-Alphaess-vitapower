@@ -19,7 +19,7 @@ from .model import VitaPowerComponent
 class Battery(VitaPowerComponent):
     """State of charge, cells, BMS limits and the battery's energy counters.
 
-    One block from 0x0100 to 0x012D, read in a single request. Current and
+    One block from 0x0100 to 0x012F, read in a single request. Current and
     power are positive while discharging and negative while charging.
     """
 
@@ -73,6 +73,11 @@ class Battery(VitaPowerComponent):
     """The BMS charge limit: battery voltage times ``max_charge_current``."""
     max_discharge_power = integer(0x012D, signed=False, unit="W")
     """The BMS discharge limit: battery voltage times ``max_discharge_current``."""
+    soc_calibration = integer(0x012F, signed=False)
+    """The BMS's state-of-charge calibration status; 0 in every scan so far.
+
+    Read only. 0x012E between it and the limits is never written.
+    """
 
     @property
     def active_warnings(self) -> list[str] | None:

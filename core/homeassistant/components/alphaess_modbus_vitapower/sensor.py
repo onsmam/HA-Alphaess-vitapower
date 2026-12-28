@@ -247,6 +247,13 @@ SENSOR_DESCRIPTIONS: tuple[VitaPowerSensorDescription, ...] = (
         value_fn=lambda device: device.battery.relay_state,
     ),
     VitaPowerSensorDescription(
+        key="soc_calibration",
+        translation_key="soc_calibration",
+        component="battery",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda device: device.battery.soc_calibration,
+    ),
+    VitaPowerSensorDescription(
         key="bms_firmware",
         translation_key="bms_firmware",
         component="battery",

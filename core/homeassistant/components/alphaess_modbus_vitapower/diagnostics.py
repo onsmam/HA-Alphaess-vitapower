@@ -56,6 +56,7 @@ async def async_get_config_entry_diagnostics(
                 "charge_state": battery.charge_state,
                 "discharge_state": battery.discharge_state,
                 "relay_state": battery.relay_state,
+                "soc_calibration": battery.soc_calibration,
             },
             "fault_codes": {
                 "battery_warning": battery.active_warnings,

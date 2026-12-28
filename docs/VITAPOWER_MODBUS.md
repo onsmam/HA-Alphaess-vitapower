@@ -267,7 +267,7 @@ van een andere VitaPower (8 kWh, 2 modules, 26,7 V), met dezelfde adressen.
 | 0x0113 / 0x0114 | laad- / ontlaad-afkapspanning (×0,1 V) | 43,2 / 36,0 V |
 | 0x0127–0x012B | resterende tijd, SOC-velden | 0 |
 | 0x012E | `BATTERY_MOS_CONTROL` (RW) | niet lezen, **nooit schrijven** |
-| 0x012F | `BATTERY_SOC_CALIBRATION` | 0; wordt gelogd door `tools/vitapower_dispatch_test.py` om te zien of het tijdens het afronden van een volle lading verandert |
+| 0x012F | `BATTERY_SOC_CALIBRATION`, alleen-lezen | 0; sensor *SOC-kalibratiestatus*, om te zien wat het doet tijdens een kalibratie door AlphaESS |
 | 0x040E / 0x0411 | backup-spanning (×0,1 V) / -stroom (×0,1 A) | 236 V / 2,4 A; sensoren *Backupspanning* / *Backupstroom* |
 | 0x064A | serienummer van de omvormer (ASCII) | verklaart de "andere" string op 0x064A |
 | 0x0703–0x0705, 0x0740–0x0742 | systeemklok, bytes: jaar−2000 / maand, dag / uur, minuut / seconde | `0x1A0C 0x0110 0x2E23` = 01-12-2026 16:46:35 |
@@ -278,7 +278,7 @@ van een andere VitaPower (8 kWh, 2 modules, 26,7 V), met dezelfde adressen.
 | 0x02E0–0x039F | serienummers batterijmodules, 16 registers per module (max. 12) | één per module |
 | 0x0753–0x0758 | serienummer Wi-Fi-module | leeg |
 | 0x0850 | ontlaadgrens | **1 % per stap** (ruw 10 = 10 % in de app) |
-| 0x0885 | dispatch-modus: 2 SOC-sturing, 6 eigen verbruik optimaliseren, 7 laden uit het net | alleen 2 en 7 getest |
+| 0x0885 | dispatch-modus: 2 SOC-sturing; de andere modi vragen PV en zijn hier niet van toepassing | alleen 2 wordt geschreven |
 | 0x0887–0x0888 | dispatch-duur | andere unit: 12 uur werkt |
 | 0x0889 | stroomrichting (0–5) | batterij en cloud schrijven 255 |
 | 0x08B0–0x08C1 | digitale uit- en ingangen van de EMS | 0 |

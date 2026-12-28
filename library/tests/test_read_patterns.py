@@ -24,7 +24,7 @@ async def test_first_readings_poll_reads_identity_once(
         (0x0340, 96),  # battery module serials 7-12
         (0x0640, 25),  # firmware and inverter serial
         (0x0743, 22),  # serial number, EMS version, Wi-Fi serial
-        (0x0100, 46),  # battery
+        (0x0100, 48),  # battery
         (0x0400, 72),  # inverter
         (0x044B, 4),  # inverter extended faults
         (0x0880, 9),  # dispatch
@@ -33,7 +33,7 @@ async def test_first_readings_poll_reads_identity_once(
 
     await vitapower.async_update_readings()
     assert reads(unit) == [
-        (0x0100, 46),
+        (0x0100, 48),
         (0x0400, 72),
         (0x044B, 4),
         (0x0880, 9),

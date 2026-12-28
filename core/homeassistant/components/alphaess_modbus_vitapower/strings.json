@@ -225,6 +225,9 @@
       "slave_firmware": {
         "name": "Slave firmware"
       },
+      "soc_calibration": {
+        "name": "SOC calibration status"
+      },
       "state_of_health": {
         "name": "State of health"
       },
@@ -243,11 +246,6 @@
           "update_slave": "Updating slave",
           "update_arm": "Updating ARM"
         }
-      }
-    },
-    "switch": {
-      "calibration": {
-        "name": "Calibration"
       }
     }
   },

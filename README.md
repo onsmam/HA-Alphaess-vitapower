@@ -83,8 +83,12 @@ command is written again at the next renewal.
 AlphaESS can calibrate the battery remotely. Their cloud controls the battery
 through the dispatch block, which the integration also writes: while the control
 mode is `on` or `off` it writes its own command every 60 s and would replace
-theirs, so leave it on `auto` while they run one (with DAO: balance switch on). `sensor.vitapower_soc_calibration_status` shows the
-BMS's calibration status register (0x012F), read only; it has read 0 so far.
+theirs, so it must be on `auto` while they run one.
+`sensor.vitapower_soc_calibration_status` shows the BMS's calibration status
+register (0x012F), read only. Both DAO automations in `examples/` set `auto`
+while it is not 0, whatever DAO asks, and follow DAO again once it is back to
+0. It has read 0 so far: whether it changes during their calibration is not
+yet known, so watch it and the control mode the first time.
 
 ### Wiring DAO
 
@@ -228,4 +232,4 @@ with `library-` tags, see [`library/RELEASING.md`](library/RELEASING.md).
 
    `Control mode` staat standaard op *auto*: er wordt niets geschreven tot DAO hem op Aan of Uit zet.
 5. Laadpaal: gebruik [`examples/dao_vitapower_automation_ev.yaml`](examples/dao_vitapower_automation_ev.yaml). Terwijl de auto laadt balanceert de accu alsof de auto er niet is (geen accustroom naar de auto) en laadt hij alleen zolang zijn fase onder de 25 A blijft. Vervang de sensoren bovenin het bestand door die van jou.
-6. Kalibratie door AlphaESS op afstand: zet DAO dan op *balanceren* (`Control mode` *auto*), anders overschrijft de integratie elke 60 s hun dispatch. *SOC-kalibratiestatus* toont register 0x012F.
+6. Kalibratie door AlphaESS op afstand: `Control mode` moet dan op *auto* staan, anders overschrijft de integratie elke 60 s hun dispatch. Beide DAO-automatiseringen zetten *auto* zolang *SOC-kalibratiestatus* (0x012F) niet 0 is, en volgen DAO weer zodra hij terug op 0 staat. Of 0x012F tijdens hun kalibratie verandert is nog niet gezien: let er de eerste keer op.

@@ -17,6 +17,10 @@
 #                            below 25 A
 #   DAO Uit               -> idle at 0 W
 #
+# While the BMS's SOC calibration status is not 0, as during a calibration run
+# by AlphaESS, it sets auto whatever DAO asks or the car does, so their
+# dispatch is not replaced; once it is back to 0, the above applies again.
+#
 # Below 250 W the battery is held at 0 W. Replace these entities with yours:
 #
 #   sensor.1_status                            charger status ('charging')
@@ -51,6 +55,7 @@ triggers:
   - trigger: state
     entity_id:
       - sensor.1_status
+      - sensor.vitapower_soc_calibration_status
     id: auto
   - trigger: time_pattern
     seconds: /15
@@ -69,6 +74,10 @@ conditions:
 actions:
   - variables:
       auto_laadt: "{{ is_state('sensor.1_status', 'charging') }}"
+      # A calibration run by AlphaESS: write nothing that replaces their dispatch.
+      kalibratie: >-
+        {{ states('sensor.vitapower_soc_calibration_status')
+           not in ['0', 'unknown', 'unavailable'] }}
       balanceren: "{{ is_state('input_boolean.dao_vitapower_balanceren', 'on') }}"
       dao_aan: "{{ is_state('input_select.dao_vitapower_modus', 'Aan') }}"
       dao_vermogen: "{{ states('input_number.dao_vitapower_vermogen') | int(0) }}"
@@ -102,7 +111,9 @@ actions:
         {{ [[g, 0] | max, 3680] | min | round(0) }}
       # band: how far the setpoint may drift before it is written again.
       gewenst: >
-        {% if auto_laadt and balanceren %}
+        {% if kalibratie %}
+          {{ {'modus': 'auto', 'setpoint': none, 'band': 0} }}
+        {% elif auto_laadt and balanceren %}
           {# + = the house needs power, - = sun left over, both without the car #}
           {% set d = huis_zonder_auto | float(0) %}
           {% set p = -([d, 3680] | min) if d > 0 else [-d, laadgrens | float(0)] | min %}

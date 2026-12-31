@@ -88,10 +88,11 @@ for name, error in report.failed.items():
 | `inverter` | 0x0400-0x0447, 0x044B-0x044E | grid voltage, AC current and power, reactive and apparent power, backup output voltage, current and power, grid frequency, temperature, work mode, two warning and four fault bitmasks |
 | `dispatch` | 0x0880-0x0888 | remote dispatch: active, power, state-of-charge target, mode, duration |
 | `system` | 0x08D4-0x08D5 | system fault bitmask |
+| `live` | 0x0100-0x0126, 0x040C-0x040D | AC and DC power, battery voltage and current: registers `battery` and `inverter` read too, for `async_update_live` to poll faster |
 | `settings` | 0x0800, 0x0850-0x0855 | maximum feed-in, discharge and charge cut-off state of charge |
 | `identity` | 0x02E0-0x039F, 0x0640-0x0658, 0x0743-0x0758 | serial numbers (system, inverter, battery modules, Wi-Fi), inverter, slave and ARM firmware, EMS version |
 
-A readings poll costs five requests, the settings poll two, and the identity
+A readings poll costs five requests, the live and settings polls two each, and the identity
 four more, once. Writing a dispatch costs one.
 
 ### Measurements and settings refresh separately

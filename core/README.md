@@ -15,7 +15,8 @@ Modbus link from the Modbus integration (`homeassistant.components.modbus.async_
 so every user of the battery shares one TCP connection — the VitaPower accepts a
 single client.
 
-- Two coordinators: readings every 5 s (`VitaPower.async_update_readings`),
+- Three coordinators: AC and DC power, battery voltage and current every 2 s
+  (`VitaPower.async_update_live`), all readings every 5 s (`async_update_readings`),
   settings every 300 s (`async_update_settings`).
 - Each entity names the library component it reads; a component that fails a
   poll makes only its own entities unavailable, logged once on failure and once

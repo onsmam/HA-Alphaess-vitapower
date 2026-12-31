@@ -23,7 +23,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class VitaPowerDataUpdateCoordinator(DataUpdateCoordinator[UpdateReport]):
-    """Poll one half of a VitaPower: its readings or its settings."""
+    """Poll one part of a VitaPower: its readings, live power or settings."""
 
     config_entry: VitaPowerConfigEntry
     device: VitaPower
@@ -112,6 +112,7 @@ class VitaPowerRuntimeData:
     """Class to hold runtime data."""
 
     readings: VitaPowerDataUpdateCoordinator
+    live: VitaPowerDataUpdateCoordinator
     settings: VitaPowerDataUpdateCoordinator
     controller: VitaPowerController
 
@@ -119,6 +120,8 @@ class VitaPowerRuntimeData:
         """Which coordinator owns a given component's data."""
         if component in self.readings.device.readings_components:
             return self.readings
+        if component in self.live.device.live_components:
+            return self.live
         return self.settings
 
 

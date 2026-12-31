@@ -38,7 +38,9 @@ The battery's serial number becomes the entry's unique ID; after an IP change us
 ## Entities
 
 Power and current are **+ discharging, − charging**, as the energy dashboard
-expects. Readings refresh every 5 s, the configured limits every 5 minutes.
+expects. AC power, battery (DC) power, battery voltage and battery current
+refresh every 2 s, the other readings every 5 s and the configured limits every
+5 minutes.
 
 | | Entities |
 | :--- | :--- |

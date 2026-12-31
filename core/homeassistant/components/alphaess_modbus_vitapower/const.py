@@ -7,6 +7,9 @@ DEFAULT_NAME = "VitaPower"
 MODEL = "VitaPower 3600 AC"
 DEFAULT_PORT = 502
 SCAN_INTERVAL = 5
+# Power, voltage and current: what other controls, such as a Solis emulator,
+# add up with the grid meter, so they have to keep up with it.
+LIVE_SCAN_INTERVAL = 2
 SETTINGS_SCAN_INTERVAL = 300
 
 CONF_UNIT_ID = "unit_id"

@@ -46,6 +46,8 @@
       'slave': 'V2.01.003',
     }),
     'inverter_serial': '**REDACTED**',
+    'live_failed': list([
+    ]),
     'module_serials': '**REDACTED**',
     'raw': dict({
       'holding': dict({

@@ -15,7 +15,11 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.alphaess_modbus_vitapower.const import DOMAIN, SCAN_INTERVAL
+from custom_components.alphaess_modbus_vitapower.const import (
+    DOMAIN,
+    LIVE_SCAN_INTERVAL,
+    SCAN_INTERVAL,
+)
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
@@ -138,6 +142,38 @@ async def test_refused_component_makes_only_its_entities_unavailable(
 
     assert hass.states.get("sensor.vitapower_dispatch_power").state == "798"
     assert "dispatch is available again" in caplog.text
+
+
+async def test_live_power_refreshes_faster(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_connection: MockModbusConnection,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test power, voltage and current do not wait for the full poll."""
+    unit = mock_connection.for_unit(MOCK_UNIT_ID)
+    unit.holding[0x0100] = 391
+    unit.holding[0x0101] = 0x10000 - 300
+    unit.holding[0x0102] = 500
+    unit.holding[0x0126] = 0x10000 - 1165
+    unit.holding[0x040C] = 0xFFFF
+    unit.holding[0x040D] = 0x10000 - 1250
+    soc = hass.states.get("sensor.vitapower_battery").state
+    unit.read_events.clear()
+
+    freezer.tick(timedelta(seconds=LIVE_SCAN_INTERVAL))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert [(event.address, event.count) for event in unit.read_events] == [
+        (0x0100, 39),
+        (0x040C, 2),
+    ]
+    assert hass.states.get("sensor.vitapower_ac_power").state == "-1250"
+    assert hass.states.get("sensor.vitapower_battery_power").state == "-1165"
+    assert hass.states.get("sensor.vitapower_battery_voltage").state == "39.1"
+    assert hass.states.get("sensor.vitapower_battery_current").state == "-30.0"
+    assert hass.states.get("sensor.vitapower_battery").state == soc
 
 
 async def test_dead_link_makes_everything_unavailable(

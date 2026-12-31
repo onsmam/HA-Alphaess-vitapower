@@ -41,6 +41,19 @@ async def test_first_readings_poll_reads_identity_once(
     ]
 
 
+async def test_live_poll(unit: MockModbusUnit, vitapower: VitaPower) -> None:
+    await vitapower.async_update_readings()
+    reads(unit)
+
+    await vitapower.async_update_live()
+
+    assert reads(unit) == [(0x0100, 39), (0x040C, 2)]
+    live, battery = vitapower.live, vitapower.battery
+    assert (live.voltage, live.current) == (battery.voltage, battery.current)
+    assert live.dc_power == battery.dc_power == 857
+    assert live.ac_power == vitapower.inverter.ac_power == 797
+
+
 async def test_settings_poll(unit: MockModbusUnit, vitapower: VitaPower) -> None:
     await vitapower.async_update_readings()
     reads(unit)

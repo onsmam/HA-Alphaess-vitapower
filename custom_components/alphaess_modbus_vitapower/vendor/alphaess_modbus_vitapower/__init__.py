@@ -4,6 +4,7 @@ from .battery import Battery
 from .codes import active_codes, format_version
 from .device import (
     DEFAULT_UNIT_ID,
+    LIVE_COMPONENTS,
     READING_COMPONENTS,
     SETTING_COMPONENTS,
     NotAVitaPowerError,
@@ -18,11 +19,13 @@ from .dispatch import (
 )
 from .identity import Identity
 from .inverter import Inverter, System
+from .live import Live
 from .model import UpdateReport, VitaPowerComponent
 from .settings import Settings
 
 __all__ = [
     "DEFAULT_UNIT_ID",
+    "LIVE_COMPONENTS",
     "MAX_DISPATCH_DURATION",
     "MAX_DISPATCH_POWER",
     "READING_COMPONENTS",
@@ -35,6 +38,7 @@ __all__ = [
     "DispatchCommand",
     "Identity",
     "Inverter",
+    "Live",
     "NotAVitaPowerError",
     "Settings",
     "System",

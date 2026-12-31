@@ -183,7 +183,7 @@ Geen register voor rendement gevonden → berekenen: ontladen AC/DC, laden DC/AC
 - **Blokreads** per groep, max ~100 registers; scans gebruikten 16-registerblokken zonder problemen. Groepen:
   `0x0100–0x012D`, `0x0400–0x0440`, `0x0640–0x0656` (strings), `0x0740–0x0750`, `0x0800–0x0810`, `0x0850–0x0855`, `0x0880–0x0889`, `0x08D4–0x08D5`, `0x1000`.
   **Uitsluiten:** 0x0453, 0x072C–0x073F, 0x0448–0x0449.
-- **Pollintervallen**: vermogen 5 s, SOC/spanning/stroom 30 s, tellers/temperaturen/limieten 60 s, instellingen 300 s, firmware/SN bij start.
+- **Pollintervallen** (oorspronkelijk voorstel; de integratie leest AC-/DC-vermogen, spanning en stroom elke 2 s, de overige meetwaarden elke 5 s): vermogen 5 s, SOC/spanning/stroom 30 s, tellers/temperaturen/limieten 60 s, instellingen 300 s, firmware/SN bij start.
 - **Device info** uit 0x0743 (SN, niet 0x064A, dat is de omvormer) en de EMS-versie.
 - **Niet aanmaken** (altijd 0 / niet aanwezig): grid- en PV-meter, PV-strings, PV-energie, backup, netbeveiliging, 0x0127.
 - **Schrijven (later):** dispatch als één FC16-write van 9 registers vanaf 0x0880:

@@ -11,7 +11,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
-from .const import CONF_UNIT_ID, DOMAIN, SCAN_INTERVAL, SETTINGS_SCAN_INTERVAL
+from .const import (
+    CONF_UNIT_ID,
+    DOMAIN,
+    LIVE_SCAN_INTERVAL,
+    SCAN_INTERVAL,
+    SETTINGS_SCAN_INTERVAL,
+)
 from .control import VitaPowerController
 from .coordinator import (
     VitaPowerConfigEntry,
@@ -59,6 +65,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: VitaPowerConfigEntry) ->
         device.async_update_readings,
         timedelta(seconds=SCAN_INTERVAL),
     )
+    live = VitaPowerDataUpdateCoordinator(
+        hass,
+        entry,
+        entry.title,
+        device,
+        device.async_update_live,
+        timedelta(seconds=LIVE_SCAN_INTERVAL),
+    )
     settings = VitaPowerDataUpdateCoordinator(
         hass,
         entry,
@@ -68,9 +82,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: VitaPowerConfigEntry) ->
         timedelta(seconds=SETTINGS_SCAN_INTERVAL),
     )
     await readings.async_config_entry_first_refresh()
+    await live.async_config_entry_first_refresh()
     await settings.async_config_entry_first_refresh()
     controller = VitaPowerController(hass, entry, readings)
-    entry.runtime_data = VitaPowerRuntimeData(readings, settings, controller)
+    entry.runtime_data = VitaPowerRuntimeData(readings, live, settings, controller)
 
     # The mode and setpoint entities restore their last state while set up.
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

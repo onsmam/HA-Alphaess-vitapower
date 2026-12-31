@@ -14,6 +14,7 @@ from .battery import Battery
 from .dispatch import DISPATCH_ADDRESS, STOP_REGISTERS, Dispatch, DispatchCommand
 from .identity import MODULE_SERIAL_FIELDS, Identity
 from .inverter import Inverter, System
+from .live import Live
 from .model import UpdateReport
 from .settings import Settings
 
@@ -51,6 +52,9 @@ READING_COMPONENTS: Final[tuple[str, ...]] = (
     "dispatch",
     "system",
 )
+# Every component the live poll reads: registers the readings poll reads too, so
+# ``async_update`` leaves it out.
+LIVE_COMPONENTS: Final[tuple[str, ...]] = ("live",)
 # Every component the settings poll reads.
 SETTING_COMPONENTS: Final[tuple[str, ...]] = ("settings",)
 
@@ -73,6 +77,7 @@ class VitaPower(Device):
         unit.set_message_spacing(MESSAGE_SPACING)
         self.serial_number = serial_number
         self.identity = Identity(unit)
+        self.live = Live(unit)
         self.battery = Battery(unit)
         self.inverter = Inverter(unit)
         self.dispatch = Dispatch(unit)
@@ -110,6 +115,11 @@ class VitaPower(Device):
     def readings_components(self) -> tuple[str, ...]:
         """The component names the readings poll reads."""
         return READING_COMPONENTS
+
+    @property
+    def live_components(self) -> tuple[str, ...]:
+        """The component names the live poll reads."""
+        return LIVE_COMPONENTS
 
     @property
     def settings_components(self) -> tuple[str, ...]:
@@ -183,6 +193,10 @@ class VitaPower(Device):
         if self._identity_pending and report.updated:
             await self._async_try_identity(1)
         return report
+
+    async def async_update_live(self) -> UpdateReport:
+        """Refresh only power, voltage and current, cheap enough to poll fast."""
+        return await self.async_poll(LIVE_COMPONENTS)
 
     async def async_update_settings(self) -> UpdateReport:
         """Refresh the configured limits, which only change when written."""

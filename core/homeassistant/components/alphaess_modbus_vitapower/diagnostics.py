@@ -50,6 +50,7 @@ async def async_get_config_entry_diagnostics(
                 "iso": battery.iso_version,
             },
             "readings_failed": sorted(entry.runtime_data.readings.data.failed),
+            "live_failed": sorted(entry.runtime_data.live.data.failed),
             "settings_failed": sorted(entry.runtime_data.settings.data.failed),
             "status": {
                 "work_mode": inverter.work_mode_name,
